@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Missionaries and Cannibals</title>
+<meta name="description" content="Interactive lab for the puzzle of three missionaries and three cannibals who must cross a river.">
+<meta name="lab-los" content="LO1 Check whether a bank is safe by comparing missionaries and cannibals; LO2 Carry out a valid sequence of crossings; LO3 Explain the key move on the 6th crossing; LO4 Represent the puzzle as a state graph and find the shortest paths">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, warm and clear, for school students; sister lab of "Farmer, Fox, Goose and Corn"
+   IDEA a picture-book river crossing that behaves like a board game with a state map below it
+   PICTURE the river scene with six figures and a two-seat boat, live head counts on each bank
+   COLOUR river blue and grass green fields, blue for missionaries, red for cannibals, orange for the player's path
+   TYPE Fredoka for titles, Nunito for text
+   LAYOUT title over full-width scene, controls and log in two columns, full-width state map; stacks below 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1a1d);--ink:light-dark(#16262a,#e8f1ee);--mute:light-dark(#4b5f63,#a9bcb8);--sky:light-dark(#cfe8f1,#11293a);--hill:light-dark(#a9cf86,#1f3d2c);--grass:light-dark(#6ea53b,#3b6a2a);--earth:light-dark(#8b6a3f,#4f3c24);--river:light-dark(#2b8db0,#1a5770);--river2:light-dark(#1d7092,#123f55);--sun:light-dark(#ffd75e,#e9eef5);--mis:#2f5f9e;--can:#b8323a;--hl:light-dark(#d4470c,#ff8f52);--bad:light-dark(#b3261e,#ff7b72);--good:light-dark(#2e7d32,#7fd88d);--panel:light-dark(#eef5f2,#14272b);--line:light-dark(#c9d8d3,#2c4449)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button{font:600 16px/1.2 Nunito,sans-serif;min-height:44px;padding:10px 16px;border-radius:12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:var(--panel)}button:focus-visible,input:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sky);padding-bottom:0}
+.head{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head p{margin:0;max-width:62ch;font-size:17px}
+.scene{position:relative;container-type:inline-size;aspect-ratio:1000/440;border-radius:18px 18px 0 0;overflow:hidden}
+.scene>svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.tok{position:absolute;transform:translateX(-50%);transition:left .9s ease-in-out,bottom .3s ease;width:4.4cqw;z-index:2;pointer-events:none}
+.tok svg{display:block;width:100%;height:auto;overflow:visible}
+.tok.eaten{opacity:.25;filter:grayscale(1)}
+#boat{width:16cqw;bottom:20%;z-index:1}
+.bank{position:absolute;top:10px;font:700 14px/1.2 Nunito,sans-serif;background:color-mix(in srgb,var(--bg) 88%,transparent);padding:5px 12px;border-radius:99px;font-variant-numeric:tabular-nums}
+.bank.l{left:10px}.bank.r{right:10px}.bank.bad{background:var(--bad);color:#fff}
+@media (max-width:600px){.scene{aspect-ratio:1000/660}.tok{width:4.6cqw}#boat{width:17cqw}.bank{font-size:13px;padding:4px 8px}}
+</style>
+<section class="band top">
+ <div class="wrap">
+  <div class="head">
+   <h1>Missionaries and Cannibals</h1>
+   <p>Three missionaries and three cannibals must cross the river in a boat that holds one or two people. On neither bank may the cannibals outnumber the missionaries, unless there are no missionaries there. Can you get everyone across?</p>
+  </div>
+  <div class="scene" id="scene" aria-label="River with three missionaries, three cannibals and a two-seat boat">
+   <svg class="bg" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
+    <rect width="1000" height="440" fill="var(--sky)"/>
+    <circle cx="860" cy="78" r="34" fill="var(--sun)"/>
+    <path d="M0 236Q160 150 330 214T650 194T1000 206V440H0Z" fill="var(--hill)"/>
+    <rect y="286" width="1000" height="154" fill="var(--river)"/>
+    <rect y="366" width="1000" height="74" fill="var(--river2)"/>
+    <g stroke="var(--sky)" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55" id="waves"></g>
+    <path d="M0 280H312Q330 300 320 440H0Z" fill="var(--earth)"/>
+    <path d="M0 262H300Q320 266 318 286H0Z" fill="var(--grass)"/>
+    <path d="M1000 280H688Q670 300 680 440H1000Z" fill="var(--earth)"/>
+    <path d="M1000 262H700Q680 266 682 286H1000Z" fill="var(--grass)"/>
+   </svg>
+   <span class="bank l" id="bl"></span><span class="bank r" id="br"></span>
+   <div class="tok" id="boat"><svg viewBox="0 0 200 60"><path d="M4 14H196L170 56H30Z" fill="#7a4f2a"/><path d="M4 14H196L190 24H10Z" fill="#a4703e"/><path d="M22 36H178" stroke="#5b3a1f" stroke-width="3"/></svg></div>
+   <div id="people"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.play{padding-top:0}
+.deck{background:var(--panel);border-radius:0 0 18px 18px;padding:18px clamp(14px,2.5vw,28px) 22px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px 36px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.ctrl .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.ctrl .go:hover:not(:disabled){background:var(--hl);border-color:var(--hl)}
+.status{font-size:18px;font-weight:700;margin:6px 0 0;min-height:2.6em}
+.status.bad{color:var(--bad)}.status.good{color:var(--good)}
+.hint{margin:6px 0 0;color:var(--mute)}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:6px}.stats b{display:block;font:600 34px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.log{margin:8px 0 0;padding-left:1.8em;max-height:250px;overflow:auto}.log li{padding:2px 0}
+.log:empty::before{content:"No crossings yet.";color:var(--mute);margin-left:-1.8em}
+@media (max-width:760px){.deck{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band play">
+ <div class="wrap">
+  <div class="deck">
+   <div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="ctrl" id="ctrl"></div>
+    <div class="ctrl">
+     <button id="undo">Undo</button>
+     <button id="reset">Start over</button>
+     <button id="hintb">Give me a hint</button>
+    </div>
+    <p class="hint" id="hint" aria-live="polite"></p>
+   </div>
+   <div>
+    <div class="stats"><div><b id="count">0</b>crossings</div><div><b id="found">0 of 4</b>11-crossing solutions</div></div>
+    <h3>Log</h3>
+    <ol class="log" id="log"></ol>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.map .txt{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px 40px;align-items:start}
+.map p{margin:10px 0}
+.legend{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px}
+.legend i{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:1.5px solid var(--ink)}
+#gwrap{min-height:330px;background:var(--panel);border-radius:18px;margin-top:14px}
+#graph text{font:700 13px Nunito,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.gnote{font-weight:700;color:var(--bad);min-height:1.5em}
+@media (max-width:760px){.map .txt{grid-template-columns:minmax(0,1fr)}#gwrap{min-height:780px}}
+</style>
+<section class="band map">
+ <div class="wrap">
+  <h2>The map of every situation</h2>
+  <div class="txt">
+   <div>
+    <p>Each box is a situation: the starting bank is left of the blue strip and the far bank is to the right. The brown bar shows where the boat is. From the start, only 15 safe situations can be reached. The lone box at the top is a dead end: if one cannibal crosses alone, they have to come straight back.</p>
+    <p>The lines are crossings, labelled with who rides in the boat. Your route is shown in orange.</p>
+   </div>
+   <div>
+    <ul class="legend">
+     <li><i style="background:var(--mis);border-radius:50%"></i>M, missionary (top row)</li>
+     <li><i style="background:var(--can)"></i>C, cannibal (bottom row)</li>
+     <li><i style="background:#7a4f2a;height:6px;border-radius:3px"></i>Boat</li>
+    </ul>
+    <p class="gnote" id="gnote"></p>
+   </div>
+  </div>
+  <div class="fig" id="gwrap"><svg id="graph" role="img" aria-label="Graph of the 15 safe situations and the crossings between them"></svg></div>
+ </div>
+</section>
+
+<style>
+.sol{background:var(--panel)}
+.sols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;margin-top:20px}
+.sols ol{padding-left:1.8em;margin:12px 0 14px}.sols li{padding:3px 6px;border-radius:8px}
+.sols li.key{font-weight:700}.sols li.on{background:var(--hl);color:#fff}
+.insight{max-width:70ch;font-size:17px;margin:12px 0 0}
+@media (max-width:600px){.sols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band sol">
+ <div class="wrap">
+  <h2>The shortest solutions</h2>
+  <p class="insight">A bank is only in danger when its missionaries are outnumbered. With no missionaries it is always safe. That is why the cannibals cross first and the missionaries go over when the numbers allow. The key move is the 6th crossing: a missionary and a cannibal return together. It looks like a step back, but it balances the two banks and lets the last two missionaries cross together.</p>
+  <p class="insight">There are two ways to start and two ways to finish, which gives 4 solutions of 11 crossings. Here are two of them.</p>
+  <div class="sols" id="sols"></div>
+ </div>
+</section>
+
+<style>
+.treeb .txt{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px 40px;align-items:start}
+.treeb p{margin:10px 0}
+.tscroll{overflow-x:auto;background:var(--panel);border-radius:18px;margin-top:14px}
+#tree{display:block;width:100%;min-width:900px}
+#tree text{font:700 13px Nunito,sans-serif;fill:var(--ink)}
+#tree .ax{font-weight:600;fill:var(--mute)}
+#tree .op{font-size:12px;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:3px}
+.tog{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
+.tog input{width:20px;height:20px;accent-color:var(--hl);flex:none}
+.swipe{display:none;color:var(--mute);margin:8px 0 0}
+@media (max-width:760px){.treeb .txt{grid-template-columns:minmax(0,1fr)}.swipe{display:block}}
+</style>
+<section class="band treeb">
+ <div class="wrap">
+  <h2>The state tree</h2>
+  <div class="txt">
+   <div>
+    <p>The tree starts with everyone on the starting bank. Each column holds the situations reached with one more crossing, so the level is the number of crossings made. A situation that has already appeared is not explored again.</p>
+    <p>At level 1 there are three options, but only one continues: the other two lead to situations already seen. The green branch reaches the end in 11 crossings. The other three solutions pass through repeated situations. For example, starting with 1 missionary and 1 cannibal leads, after two crossings, to the same situation as starting with 2 cannibals. Turn on repeated situations to see them.</p>
+   </div>
+   <div>
+    <p>Each box uses the map's drawing: missionaries as circles, cannibals as squares and the boat on the bank where it is. Each link shows who rides in the boat. Your current situation is orange and the ones you have visited have a dark outline.</p>
+    <label class="tog" for="rep"><input type="checkbox" id="rep">Show repeated situations</label>
+    <label class="tog" for="bad"><input type="checkbox" id="bad">Show forbidden situations</label>
+   </div>
+  </div>
+  <p class="swipe">Drag the tree sideways to see every level.</p>
+  <div class="tscroll"><svg id="tree" role="img" aria-label="State tree for the missionaries and cannibals, from level 0 to level 11"></svg></div>
+ </div>
+</section>
+
+<style>
+.quiz{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:20px;align-items:start}
+.quiz fieldset{border:2px solid var(--line);border-radius:16px;padding:14px 18px;margin:0}
+.quiz legend{font-weight:700;padding:0 6px}.quiz label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+.quiz input{width:20px;height:20px;accent-color:var(--hl);flex:none}
+.fb{margin:6px 0 0;min-height:1.5em}.fb.ok{color:var(--good)}.fb.no{color:var(--bad)}
+.los{margin-top:28px;color:var(--mute);font-size:15px}.los ul{margin:6px 0 0;padding-left:1.2em}
+</style>
+<section class="band">
+ <div class="wrap">
+  <h2>Check what you have learned</h2>
+  <div class="quiz" id="quiz"></div>
+  <div class="los"><b>Learning objectives</b>
+   <ul>
+    <li>LO1: check whether a bank is safe by comparing the number of missionaries and cannibals.</li>
+    <li>LO2: get everyone to the other bank with a valid sequence of crossings.</li>
+    <li>LO3: explain why a missionary and a cannibal return together on the 6th crossing.</li>
+    <li>LO4: represent the puzzle as a state map and find the shortest paths.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<script id="model">
+/* Pure model: state = {m, c} on the starting bank and b = boat bank (0 start, 1 far) */
+const LOADS=[[1,0],[2,0],[0,1],[0,2],[1,1]];
+const START={m:3,c:3,b:0};
+const key=s=>''+s.m+s.c+s.b;
+const fromKey=k=>({m:+k[0],c:+k[1],b:+k[2]});
+const bankSafe=(m,c)=>m===0||m>=c;
+function available(s){return s.b?{m:3-s.m,c:3-s.c}:{m:s.m,c:s.c}}
+function move(s,[dm,dc]){const a=available(s);if(dm+dc<1||dm+dc>2||dm>a.m||dc>a.c)return null;const sg=s.b?1:-1;return{m:s.m+sg*dm,c:s.c+sg*dc,b:1-s.b}}
+function problems(s){const out=[];if(!bankSafe(s.m,s.c))out.push({bank:0,m:s.m,c:s.c});if(!bankSafe(3-s.m,3-s.c))out.push({bank:1,m:3-s.m,c:3-s.c});return out}
+const isGoal=s=>key(s)==='001';
+function neighbours(s){return LOADS.map(L=>({L,n:move(s,L)})).filter(x=>x.n&&!problems(x.n).length)}
+function bfs(from,stopAtGoal){const d={[from]:0},q=[from],E=[],seen=new Set();while(q.length){const k=q.shift(),s=fromKey(k);if(stopAtGoal&&isGoal(s))continue;for(const {L,n} of neighbours(s)){const nk=key(n),id=[k,nk].sort().join('|');if(!seen.has(id)){seen.add(id);E.push({a:k,b:nk,L,id})}if(!(nk in d)){d[nk]=d[k]+1;q.push(nk)}}}return{d,E}}
+const DIST=bfs('001',false).d;
+const REACH=bfs('330',true);
+function bestMoves(s){if(problems(s).length||isGoal(s))return[];return neighbours(s).filter(x=>DIST[key(x.n)]===DIST[key(s)]-1).map(x=>x.L)}
+if(typeof module!=='undefined')module.exports={LOADS,START,key,fromKey,move,problems,isGoal,neighbours,DIST,REACH,bestMoves};
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+const PEOPLE=['m0','m1','m2','c0','c1','c2'];
+const SLOT=[[4,8.6,13.2,17.8,22.4,27],[73,77.6,82.2,86.8,91.4,96]],BOATX=[38,62];
+const pl=(n,a,b)=>n+' '+(n===1?a:b);
+const lname=([m,c])=>[m?pl(m,'missionary','missionaries'):'',c?pl(c,'cannibal','cannibals'):''].filter(Boolean).join(' and ');
+const verb=(L,side)=>{const n=L[0]+L[1];return lname(L)+(side?(n>1?' return':' returns'):(n>1?' cross':' crosses'))};
+const short=([m,c])=>'M'.repeat(m)+'C'.repeat(c);
+const SOLS=[{name:'Start with 2 cannibals',seq:[[0,2],[0,1],[0,2],[0,1],[2,0],[1,1],[2,0],[0,1],[0,2],[0,1],[0,2]]},
+ {name:'Start with 1 missionary and 1 cannibal',seq:[[1,1],[1,0],[0,2],[0,1],[2,0],[1,1],[2,0],[0,1],[0,2],[1,0],[1,1]]}];
+const LAY={'330':[0,0],'321':[1,-2],'311':[1,-1],'221':[1,1],'320':[2,0],'301':[3,0],'310':[4,0],'111':[5,0],'220':[6,0],'021':[7,0],'030':[8,0],'011':[9,0],'020':[10,-1],'110':[10,1],'001':[11,0]};
+const EDGES=REACH.E;
+let s={...START},side={},board=[],vb=0,hist=[],dead=null,busy=false,playing=false,demo=false,gen=0,found=new Set();
+const initSides=()=>{side={};PEOPLE.forEach(p=>side[p]=0)};initSides();
+
+const fig=t=>t==='m'
+ ?`<svg viewBox="0 0 40 90"><path d="M9 30Q20 24 31 30L35 84H5Z" fill="var(--mis)"/><path d="M14 28Q20 33 26 28" stroke="#fff" stroke-width="3" fill="none"/><circle cx="20" cy="15" r="10" fill="#d9a27c"/><path d="M10 13Q12 4 20 4T30 13Q26 9 20 9T10 13Z" fill="#6b4a2b"/><circle cx="20" cy="50" r="7" fill="#fff"/><text x="20" y="54.5" text-anchor="middle" font-size="11" font-weight="700" font-family="Nunito,sans-serif" fill="var(--mis)">M</text><rect x="9" y="84" width="9" height="5" rx="2" fill="#3a2a1d"/><rect x="22" y="84" width="9" height="5" rx="2" fill="#3a2a1d"/></svg>`
+ :`<svg viewBox="0 0 40 90"><rect x="12" y="60" width="7" height="27" rx="3" fill="#4a3426"/><rect x="21" y="60" width="7" height="27" rx="3" fill="#4a3426"/><path d="M8 30Q20 24 32 30L33 64H7Z" fill="var(--can)"/><circle cx="20" cy="15" r="10" fill="#d9a27c"/><path d="M10 14Q10 4 20 4T30 14Q28 8 20 8T10 14Z" fill="#2b2018"/><circle cx="20" cy="45" r="7" fill="#fff"/><text x="20" y="49.5" text-anchor="middle" font-size="11" font-weight="700" font-family="Nunito,sans-serif" fill="var(--can)">C</text></svg>`;
+$('people').innerHTML=PEOPLE.map(p=>`<div class="tok" id="p-${p}">${fig(p[0])}</div>`).join('');
+$('ctrl').innerHTML=[[1,0],[2,0],[0,1],[0,2],[1,1]].map((L,i)=>`<button class="go" id="load-${short(L)}" data-i="${i}"></button>`).join('');
+const LOADBTN=[[1,0],[2,0],[0,1],[0,2],[1,1]];
+
+function paint(){
+ $('boat').style.left=BOATX[vb]+'%';
+ PEOPLE.forEach((p,i)=>{const t=$('p-'+p),k=board.indexOf(p);
+  if(k>=0){t.style.left=(BOATX[vb]+(board.length===1?0:k?3.4:-3.4))+'%';t.style.bottom='25%'}
+  else{t.style.left=SLOT[side[p]][i]+'%';t.style.bottom='36%'}
+  t.classList.toggle('eaten',!!dead&&p[0]==='m'&&board.indexOf(p)<0&&dead.some(d=>d.bank===side[p]));});
+ const cnt=b=>{let m=0,c=0;PEOPLE.forEach(p=>{if(side[p]===b&&board.indexOf(p)<0)p[0]==='m'?m++:c++});return{m,c}};
+ [['bl',0,'Start'],['br',1,'Far bank']].forEach(([id,b,n])=>{const x=cnt(b),el=$(id);el.textContent=`${n}: ${x.m} M and ${x.c} C`;el.classList.toggle('bad',!!dead&&dead.some(d=>d.bank===b))});
+}
+async function doMove(L){
+ if(busy||dead||isGoal(s))return;
+ const n=move(s,L);if(!n)return;
+ const g=gen;busy=true;$('hint').textContent='';
+ const pick=t=>PEOPLE.filter(p=>p[0]===t&&side[p]===s.b).slice(0,t==='m'?L[0]:L[1]);
+ hist.push({L,prev:s,next:n,sides:{...side}});
+ board=[...pick('m'),...pick('c')];render();paint();await sleep(400);if(g!==gen)return;
+ vb=n.b;paint();await sleep(950);if(g!==gen)return;
+ board.forEach(p=>side[p]=n.b);board=[];s=n;
+ const pr=problems(s);if(pr.length)dead=pr;
+ if(isGoal(s)&&hist.length===11&&!demo)found.add(short(hist[0].L)+'/'+short(hist[9].L));
+ busy=false;paint();render();
+}
+function reset(){gen++;playing=false;demo=false;busy=false;s={...START};initSides();board=[];vb=0;hist=[];dead=null;$('hint').textContent='';markStep('');paint();render()}
+function undo(){if(busy||playing||!hist.length)return;const h=hist.pop();s=h.prev;side={...h.sides};vb=s.b;board=[];dead=null;$('hint').textContent='';paint();render()}
+function hint(){
+ if(dead){$('hint').textContent='First undo the last crossing: in this situation the cannibals outnumber the missionaries.';return}
+ if(isGoal(s)){$('hint').textContent='Everyone is across. Try another way to start or finish.';return}
+ const m=bestMoves(s).map(L=>(s.b?'bring back ':'send ')+lname(L));
+ $('hint').textContent='Hint: from here, the best move is to '+m.join(' or ')+(DIST[key(s)]===1?'. 1 crossing to go.':'. '+DIST[key(s)]+' crossings to go.');
+}
+function render(){
+ const lock=busy||playing||!!dead||isGoal(s);
+ document.querySelectorAll('#ctrl button').forEach(b=>{const L=LOADBTN[+b.dataset.i];b.disabled=lock||!move(s,L);b.textContent=(s.b?'Bring back ':'Send ')+lname(L)});
+ $('undo').disabled=busy||playing||!hist.length;$('hintb').disabled=busy||playing;
+ const st=$('status');st.className='status';
+ if(dead){st.classList.add('bad');st.textContent=dead.map(d=>`The ${d.bank?'far':'starting'} bank now has ${lname([d.m,0])} and ${lname([0,d.c])}: the cannibals outnumber the missionaries.`).join(' ')+' Undo the last crossing or start over.'}
+ else if(isGoal(s)){st.classList.add('good');const n=hist.length;
+  st.textContent=demo?'Solution complete: everyone crossed in 11 crossings. Start over and try it yourself.':n===11?(found.size===4?'You did it in 11 crossings and have found all 4 shortest solutions.':`You did it in 11 crossings, the minimum possible. You have found ${found.size} of the 4 solutions.`):`Everyone crossed in ${n} crossings. It can be done in 11. Try again.`}
+ else if(busy)st.textContent='The boat is crossing...';
+ else st.textContent=hist.length?`The boat is on the ${s.b?'far':'starting'} bank. Who goes now?`:'Who rides in the boat on the first crossing?';
+ $('count').textContent=hist.length;$('found').textContent=found.size+' of 4';
+ $('log').innerHTML=hist.map(h=>`<li>${verb(h.L,h.prev.b)} ${h.prev.b?'←':'→'}</li>`).join('');
+ const lg=$('log');lg.scrollTop=lg.scrollHeight;
+ $('gnote').textContent=dead?'The current situation is forbidden, so it is not on the map.':'';
+ draw();drawTree();
+}
+
+const svg=$('graph');
+function draw(){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const hz=W>=640,nw=hz?Math.min(66,(W-40)/12-10):66,nh=46;
+ const pos=k=>{const [d,b]=LAY[k];if(hz){const u=Math.min(70,(H-nh-40)/3.2);return[nw/2+20+d*(W-nw-40)/11,H/2+(b+.5)*u]}
+  const u=Math.min(100,(W-nw-24)/3);return[W/2+(b+.5)*u,nh/2+30+d*(H-nh-60)/11]};
+ const path=['330',...hist.map(h=>key(h.next))];const on=new Set();
+ for(let i=1;i<path.length;i++)on.add([path[i-1],path[i]].sort().join('|'));
+ const cur=dead?null:key(s);let out='';
+ for(const e of EDGES){if(!LAY[e.a]||!LAY[e.b])continue;const [x1,y1]=pos(e.a),[x2,y2]=pos(e.b),hot=on.has(e.id);
+  out+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hot?'var(--hl)':'var(--line)'}" stroke-width="${hot?5:3}"/>`;}
+ for(const e of EDGES){if(!LAY[e.a]||!LAY[e.b])continue;const [x1,y1]=pos(e.a),[x2,y2]=pos(e.b);
+  out+=hz?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2+(y1===y2?-8:4)}" text-anchor="middle">${short(e.L)}</text>`:`<text x="${(x1+x2)/2+(x1===x2?8:0)}" y="${(y1+y2)/2+4}" text-anchor="${x1===x2?'start':'middle'}">${short(e.L)}</text>`;}
+ for(const k of Object.keys(LAY)){const [x,y]=pos(k),st=fromKey(k),isCur=k===cur,seen=path.includes(k);
+  out+=`<rect x="${x-nw/2}" y="${y-nh/2}" width="${nw}" height="${nh}" rx="9" fill="var(--bg)" stroke="${isCur?'var(--hl)':seen?'var(--ink)':'var(--line)'}" stroke-width="${isCur?4:2}"/>`;
+  out+=`<rect x="${x-2.5}" y="${y-nh/2+2}" width="5" height="${nh-4}" fill="var(--river)"/>`;
+  const half=nw/2,step=Math.min(9,(half-8)/3);
+  [[st.m,st.c,-1],[3-st.m,3-st.c,1]].forEach(([m,c,sd])=>{const cx0=x+sd*(half/2+2);
+   for(let i=0;i<m;i++)out+=`<circle cx="${cx0+(i-1)*step}" cy="${y-11}" r="3.6" fill="var(--mis)"/>`;
+   for(let i=0;i<c;i++)out+=`<rect x="${cx0+(i-1)*step-3.4}" y="${y-2}" width="6.8" height="6.8" fill="var(--can)"/>`;});
+  const bx=x+(st.b?1:-1)*(half/2+2);out+=`<rect x="${bx-half/2+5}" y="${y+nh/2-11}" width="${half-10}" height="5" rx="2.5" fill="#7a4f2a"/>`;
+  if(k==='330'||k==='001')out+=hz?`<text x="${x}" y="${y+nh/2+18}" text-anchor="middle">${k==='330'?'start':'end'}</text>`:`<text x="${x-nw/2-8}" y="${y+4}" text-anchor="end">${k==='330'?'start':'end'}</text>`;}
+ svg.innerHTML=out;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+const tsvg=$('tree');
+function buildTree(rep,bad){const root={s:START,L:null,kind:'ok',ch:[],d:0},seen=new Set([key(START)]),q=[root];
+ while(q.length){const nd=q.shift();if(isGoal(nd.s))continue;for(const L of LOADS){const n=move(nd.s,L);if(!n)continue;const k=key(n),c={s:n,L,ch:[],d:nd.d+1,kind:'ok'};
+  if(problems(n).length){if(bad){c.kind='bad';nd.ch.push(c)}continue}
+  if(seen.has(k)){if(rep){c.kind='rep';nd.ch.push(c)}continue}
+  seen.add(k);nd.ch.push(c);q.push(c)}}
+ return root}
+function drawTree(){
+ const W=tsvg.clientWidth;if(!W)return;
+ const rp=$('rep').checked,bd=$('bad').checked,root=buildTree(rp,bd),nw=60,nh=40,rowH=rp||bd?50:58,top=46,padX=20;let row=0,maxd=0;
+ const place=n=>{maxd=Math.max(maxd,n.d);n.ch.forEach(place);n.y=n.ch.length?(n.ch[0].y+n.ch[n.ch.length-1].y)/2:row++};place(root);
+ const H=top+row*rowH+8,colW=(W-2*padX-nw)/11,X=d=>padX+nw/2+d*colW,Y=y=>top+rowH/2+y*rowH;
+ tsvg.setAttribute('height',H);tsvg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const path=new Set(['330',...hist.map(h=>key(h.next))]),cur=dead?null:key(s);
+ const onSol=n=>n.kind!=='bad'&&(isGoal(n.s)||n.ch.some(onSol));
+ let edges='',nodes='';
+ for(let d=0;d<=11;d++)edges+=`<text class="ax" x="${X(d)}" y="26" text-anchor="middle">${d===0?'Level 0':d}</text>`;
+ const walk=n=>{const x=X(n.d),y=Y(n.y);
+  for(const c of n.ch){const cy=Y(c.y),x1=x+nw/2,x2=X(c.d)-nw/2,mx=(x1+x2)/2,sol=onSol(c);
+   edges+=`<path d="M${x1} ${y}C${mx} ${y} ${mx} ${cy} ${x2} ${cy}" fill="none" stroke="${c.kind==='bad'?'var(--bad)':sol?'var(--good)':'var(--line)'}" stroke-width="${sol&&c.kind==='ok'?3.5:2}"${c.kind!=='ok'?' stroke-dasharray="4 4"':''}${c.kind==='bad'?' opacity=".6"':''}/>`;
+   edges+=`<text class="op" x="${x2-5}" y="${cy-8}" text-anchor="end">${short(c.L)}</text>`;walk(c)}
+  const k=key(n.s),st=n.s,goal=isGoal(st),isCur=k===cur&&n.kind==='ok',half=nw/2,step=Math.min(9,(half-8)/3);
+  const stroke=n.kind==='bad'?'var(--bad)':isCur?'var(--hl)':goal?'var(--good)':path.has(k)&&n.kind==='ok'?'var(--ink)':'var(--line)';
+  let g=`<rect x="${x-half}" y="${y-nh/2}" width="${nw}" height="${nh}" rx="8" fill="${goal&&n.kind!=='bad'?'color-mix(in srgb,var(--good) 30%,var(--bg))':'var(--bg)'}" stroke="${stroke}" stroke-width="${isCur?4:2}"${n.kind!=='ok'?' stroke-dasharray="4 3"':''}/>`;
+  g+=`<rect x="${x-2.5}" y="${y-nh/2+2}" width="5" height="${nh-4}" fill="var(--river)"/>`;
+  [[st.m,st.c,-1],[3-st.m,3-st.c,1]].forEach(([m,c,sd])=>{const cx0=x+sd*(half/2+2);
+   for(let i=0;i<m;i++)g+=`<circle cx="${cx0+(i-1)*step}" cy="${y-9}" r="3.4" fill="var(--mis)"/>`;
+   for(let i=0;i<c;i++)g+=`<rect x="${cx0+(i-1)*step-3.2}" y="${y-1}" width="6.4" height="6.4" fill="var(--can)"/>`;});
+  const bx=x+(st.b?1:-1)*(half/2+2);g+=`<rect x="${bx-half/2+5}" y="${y+nh/2-9}" width="${half-10}" height="4" rx="2" fill="#7a4f2a"/>`;
+  nodes+=`<g${n.kind==='ok'?'':' opacity=".55"'}>${g}</g>`};
+ walk(root);tsvg.innerHTML=edges+nodes;
+}
+const rot=new ResizeObserver(drawTree);rot.observe(tsvg);
+$('rep').addEventListener('change',drawTree);$('bad').addEventListener('change',drawTree);
+
+$('sols').innerHTML=SOLS.map((o,i)=>{const lis=o.seq.map((L,j)=>`<li id="st${i}-${j}"${j===5?' class="key"':''}>${verb(L,j%2)}${j===5?', the key move':''}</li>`).join('');
+ return `<div><h3>${o.name}</h3><ol>${lis}</ol><button data-i="${i}">Watch it on the river</button></div>`}).join('');
+function markStep(id){document.querySelectorAll('.sols li').forEach(li=>li.classList.toggle('on',li.id===id))}
+async function play(i){reset();playing=true;demo=true;const g=gen;render();
+ $('scene').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});await sleep(500);
+ for(let j=0;j<SOLS[i].seq.length;j++){if(g!==gen)return;markStep(`st${i}-${j}`);await doMove(SOLS[i].seq[j]);if(g!==gen)return;await sleep(600)}
+ playing=false;markStep('');render();}
+document.querySelectorAll('.sols button').forEach(b=>b.addEventListener('click',()=>play(+b.dataset.i)));
+
+const QUIZ=[
+ {lo:'LO1',q:'Which of these banks is safe?',o:['1 missionary and 2 cannibals','2 missionaries and 3 cannibals','0 missionaries and 3 cannibals'],a:2,e:'With no missionaries, nobody is in danger. On the other two banks the cannibals outnumber the missionaries.'},
+ {lo:'LO1',q:'Why can\'t 2 missionaries go on the first crossing?',o:['The boat cannot hold two missionaries','1 missionary and 3 cannibals would be left on the starting bank','Nobody could bring the boat back'],a:1,e:'On the starting bank the cannibals would outnumber the missionaries, 3 to 1.'},
+ {lo:'LO3',q:'On the 6th crossing, who returns to the starting bank?',o:['1 cannibal','1 missionary and 1 cannibal','2 missionaries'],a:1,e:'They return together so that both banks are balanced and the last two missionaries can cross.'},
+ {lo:'LO2',q:'How many crossings does the shortest solution take?',o:['7','9','11','13'],a:2,e:'Eleven: six trips over and five back. On the map it is the shortest path from start to end.'},
+ {lo:'LO4',q:'How many different 11-crossing solutions are there?',o:['1','2','4','8'],a:2,e:'There are two ways to start and two ways to finish, and the middle is always the same: 2 × 2 = 4.'}];
+$('quiz').innerHTML=QUIZ.map((x,i)=>`<fieldset><legend>${x.lo}. ${x.q}</legend>${x.o.map((t,j)=>`<label for="q${i}-${j}"><input type="radio" name="q${i}" id="q${i}-${j}" value="${j}">${t}</label>`).join('')}<p class="fb" id="fb${i}" aria-live="polite"></p></fieldset>`).join('');
+$('quiz').addEventListener('change',e=>{const [i,j]=e.target.id.slice(1).split('-').map(Number),x=QUIZ[i],ok=j===x.a,fb=$('fb'+i);
+ fb.className='fb '+(ok?'ok':'no');fb.textContent=(ok?'Correct. ':'Not quite. ')+x.e;});
+
+document.querySelectorAll('#ctrl button').forEach(b=>b.addEventListener('click',()=>doMove(LOADBTN[+b.dataset.i])));
+$('undo').addEventListener('click',undo);$('reset').addEventListener('click',reset);$('hintb').addEventListener('click',hint);
+$('waves').innerHTML=Array.from({length:9},(_,i)=>{const x=340+(i%3)*110+(i%2?40:0),y=310+Math.floor(i/3)*38;return `<path d="M${x} ${y}q12 -8 24 0t24 0"/>`}).join('');
+paint();render();
+}
+</script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/lab-nav.js"></script>
+</body>
+</html>

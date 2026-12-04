@@ -11,7 +11,7 @@
  *   file        path to the lab page, relative to index.html (labs/<name>.html)
  *   level       'Introductory' | 'Intermediate' | 'Advanced'
  *   topic       one broad topic, used by the Topic filter (e.g. 'Neural networks')
- *   preview     thumbnail style: neuron | gates | regions | backprop | clusters | anneal | genetic | swarm
+ *   preview     thumbnail style: neuron | gates | regions | backprop | clusters | anneal | genetic | swarm | farmer | crossing | jugs
  *               (anything else shows a neutral placeholder; see assets/app.js)
  *   tags        2 to 3 short phrases
  *   summary     one or two sentences
@@ -62,6 +62,51 @@ window.LABS = [
       'Explain the update rule as the sum of an inertia, a cognitive and a social pull.',
       'Tune w, c₁ and c₂ and observe the balance between exploration and convergence.',
       'Recognise premature convergence on a local minimum and what causes it.'
+    ]
+  },
+  {
+    id: 'farmer-fox-goose-corn',
+    title: 'Farmer, Fox, Goose and Corn',
+    file: 'labs/farmer-fox-goose-corn.html',
+    level: 'Introductory',
+    topic: 'Search',
+    preview: 'farmer',
+    tags: ['State space', 'Constraints', 'Shortest path'],
+    summary: 'Ferry the fox, the goose and the corn across the river without leaving a forbidden pair alone. Then see the same puzzle as a map of safe situations and as a search tree whose shortest path is the answer.',
+    objectives: [
+      'Identify the pairs that cannot be left alone on a bank.',
+      'Get everyone across in 7 crossings, and explain why the goose has to be brought back.',
+      'Represent the puzzle as a map of safe situations and find the shortest path.'
+    ]
+  },
+  {
+    id: 'missionaries-cannibals',
+    title: 'Missionaries and Cannibals',
+    file: 'labs/missionaries-cannibals.html',
+    level: 'Introductory',
+    topic: 'Search',
+    preview: 'crossing',
+    tags: ['State graph', 'Search tree', 'Constraints'],
+    summary: 'Carry three missionaries and three cannibals across the river in a two-seat boat, never letting the cannibals outnumber the missionaries. Then find the four shortest solutions on a map of the 15 safe situations.',
+    objectives: [
+      'Check whether a bank is safe by comparing the missionaries and the cannibals.',
+      'Carry out a valid sequence of crossings, and explain the key move on the 6th crossing.',
+      'Represent the puzzle as a state graph and find the shortest paths.'
+    ]
+  },
+  {
+    id: 'two-jugs',
+    title: 'Two Jugs',
+    file: 'labs/two-jugs.html',
+    level: 'Introductory',
+    topic: 'Search',
+    preview: 'jugs',
+    tags: ['State space', 'Search tree', 'Shortest path'],
+    summary: 'Measure exactly 2 litres with a 3-litre and a 4-litre jug that have no markings. Then see every possible situation on a grid and find the two shortest solutions.',
+    objectives: [
+      'Predict the result of each operation, especially pouring one jug into the other.',
+      'Measure 1 and 2 litres without markings, using the difference between the capacities.',
+      'Represent the puzzle as a map of (J1, J2) situations and find the shortest path.'
     ]
   },
   {

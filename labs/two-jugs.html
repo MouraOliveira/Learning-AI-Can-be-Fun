@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Jugs</title>
+<meta name="description" content="Interactive lab for the 3-litre and 4-litre jug puzzle: how to get exactly 2 litres in the 4-litre jug.">
+<meta name="lab-los" content="LO1 Predict the result of each operation, especially pouring one jug into the other; LO2 Carry out a sequence of operations that leaves 2 L in J2; LO3 Explain how to measure 1 and 2 litres without markings using the difference between capacities; LO4 Represent the puzzle as a (J1, J2) state map and find the shortest path">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, warm and clear, for school students; third lab of the river-crossing series
+   IDEA a tiled kitchen wall with one tap, two glass jugs on wooden stands and a floor drain
+   PICTURE the jugs drawn to true volume, water levels and streams moving with each operation
+   COLOUR tile blue ground, water blue, wood brown, orange for the player's path, green for the goal
+   TYPE Fredoka for titles and figures, Nunito for text
+   LAYOUT scene left and controls right in the first screen, then a full state grid; stacks below 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1a1d);--ink:light-dark(#16262a,#e8f1ee);--mute:light-dark(#4b5f63,#a9bcb8);--sky:light-dark(#cfe8f1,#11293a);--wall:light-dark(#e6f2f6,#16303d);--tile:light-dark(#cfe2e9,#1d3a48);--wood:light-dark(#9a6a3a,#6e4b2a);--water:light-dark(#2b8db0,#3aa6cc);--glass:light-dark(#ffffffb3,#ffffff14);--gline:light-dark(#5d7a82,#9fb9c0);--hl:light-dark(#d4470c,#ff8f52);--bad:light-dark(#b3261e,#ff7b72);--good:light-dark(#2e7d32,#7fd88d);--panel:light-dark(#eef5f2,#14272b);--line:light-dark(#c9d8d3,#2c4449)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button{font:600 16px/1.2 Nunito,sans-serif;min-height:44px;padding:10px 16px;border-radius:12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:var(--panel)}button:focus-visible,input:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sky)}
+.head{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head p{margin:0;max-width:62ch;font-size:17px}
+.lab{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.scene{border-radius:18px;overflow:hidden;background:var(--wall)}
+.scene svg{display:block;width:100%;height:auto}
+.lvl{transform-box:fill-box;transform-origin:50% 100%;transition:transform .9s ease-in-out}
+.stream{fill:none;stroke:var(--water);stroke-width:9;stroke-linecap:round;opacity:0;transition:opacity .2s}
+.stream.on{opacity:.9}
+.side{background:var(--bg);border-radius:18px;padding:18px clamp(14px,2vw,24px)}
+.read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:6px}
+.read div{background:var(--panel);border-radius:14px;padding:10px 14px}
+.read b{display:block;font:600 clamp(34px,4vw,44px)/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.read span{color:var(--mute);font-size:15px}
+.read .goal b{color:var(--good)}
+.status{font-size:18px;font-weight:700;margin:10px 0 0;min-height:2.6em}
+.status.good{color:var(--good)}
+.ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.ctrl .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.ctrl .go:hover:not(:disabled){background:var(--hl);border-color:var(--hl)}
+.util{display:flex;flex-wrap:wrap;gap:8px}
+.hint{margin:8px 0 0;color:var(--mute);min-height:1.5em}
+@media (max-width:760px){.lab{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:380px){.ctrl{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band top">
+ <div class="wrap">
+  <div class="head">
+   <h1>Two Jugs</h1>
+   <p>Jug J1 holds 3 litres and jug J2 holds 4. They have no markings, so you only know how much they hold when they are full or empty. You can fill them at the tap, empty them down the drain or pour one into the other. Can you leave exactly 2 litres in J2?</p>
+  </div>
+  <div class="lab">
+   <div class="scene" aria-label="Tap, drain and the two jugs with their current water">
+    <svg viewBox="0 0 800 520" role="img" aria-labelledby="sct"><title id="sct">Jugs J1 and J2 with their current water</title>
+     <defs>
+      <pattern id="tiles" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="var(--tile)" stroke-width="3"/></pattern>
+      <clipPath id="c1"><rect x="159" y="174" width="162" height="262" rx="14"/></clipPath>
+      <clipPath id="c2"><rect x="479" y="84" width="162" height="352" rx="14"/></clipPath>
+     </defs>
+     <rect width="800" height="500" fill="var(--wall)"/><rect width="800" height="500" fill="url(#tiles)"/>
+     <rect y="500" width="800" height="20" fill="var(--wood)"/>
+     <rect x="392" y="0" width="16" height="26" fill="#8c9aa0"/>
+     <path d="M384 24H416V40Q416 50 406 52H394Q384 50 384 40Z" fill="#a8b5ba"/>
+     <rect x="376" y="14" width="48" height="8" rx="4" fill="#6f7d82"/>
+     <ellipse cx="400" cy="506" rx="38" ry="9" fill="#3d4a4f"/><path d="M372 506H428M386 500V512M400 498V514M414 500V512" stroke="#6f7d82" stroke-width="2"/>
+     <rect x="135" y="440" width="210" height="60" rx="6" fill="var(--wood)"/><rect x="455" y="440" width="210" height="60" rx="6" fill="var(--wood)"/>
+     <text x="240" y="478" text-anchor="middle" fill="#fff" font-family="Fredoka,sans-serif" font-size="22">J1, 3 litres</text>
+     <text x="560" y="478" text-anchor="middle" fill="#fff" font-family="Fredoka,sans-serif" font-size="22">J2, 4 litres</text>
+     <path d="M155 200C100 200 100 300 155 300" stroke="var(--gline)" stroke-width="10" fill="none"/>
+     <path d="M645 110C700 110 700 210 645 210" stroke="var(--gline)" stroke-width="10" fill="none"/>
+     <rect x="155" y="170" width="170" height="270" rx="18" fill="var(--glass)"/>
+     <rect x="475" y="80" width="170" height="360" rx="18" fill="var(--glass)"/>
+     <g clip-path="url(#c1)"><rect id="w1" class="lvl" x="155" y="170" width="170" height="270" fill="var(--water)" style="transform:scaleY(0)"/></g>
+     <g clip-path="url(#c2)"><rect id="w2" class="lvl" x="475" y="80" width="170" height="360" fill="var(--water)" style="transform:scaleY(0)"/></g>
+     <rect x="155" y="170" width="170" height="270" rx="18" fill="none" stroke="var(--gline)" stroke-width="5"/>
+     <rect x="475" y="80" width="170" height="360" rx="18" fill="none" stroke="var(--gline)" stroke-width="5"/>
+     <path d="M325 172L348 160L327 190" fill="var(--glass)" stroke="var(--gline)" stroke-width="4" stroke-linejoin="round"/>
+     <path d="M475 82L452 70L473 100" fill="var(--glass)" stroke="var(--gline)" stroke-width="4" stroke-linejoin="round"/>
+     <path class="stream" id="s-F1" d="M400 54C400 110 300 110 245 176"/>
+     <path class="stream" id="s-F2" d="M400 54C400 66 500 50 560 86"/>
+     <path class="stream" id="s-P12" d="M348 160C400 30 500 30 555 86"/>
+     <path class="stream" id="s-P21" d="M452 70C400 20 300 60 245 176"/>
+     <path class="stream" id="s-E1" d="M348 162C392 200 400 320 400 498"/>
+     <path class="stream" id="s-E2" d="M452 72C408 120 400 320 400 498"/>
+    </svg>
+   </div>
+   <div class="side">
+    <div class="read"><div id="r1"><b id="a">0 L</b><span>in J1, out of 3</span></div><div id="r2"><b id="b">0 L</b><span>in J2, out of 4</span></div></div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="ctrl" id="ctrl">
+     <button class="go" data-op="F1">Fill J1</button><button class="go" data-op="F2">Fill J2</button>
+     <button class="go" data-op="E1">Empty J1</button><button class="go" data-op="E2">Empty J2</button>
+     <button class="go" data-op="P12">Pour J1 into J2</button><button class="go" data-op="P21">Pour J2 into J1</button>
+    </div>
+    <div class="util"><button id="undo">Undo</button><button id="reset">Start over</button><button id="hintb">Give me a hint</button></div>
+    <p class="hint" id="hint" aria-live="polite"></p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.deck{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px 40px;align-items:start}
+.stats{display:flex;gap:28px;flex-wrap:wrap}.stats b{display:block;font:600 34px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.log{margin:8px 0 0;padding-left:1.8em;columns:2 220px;column-gap:28px}.log li{padding:2px 0;break-inside:avoid}
+.log:empty::before{content:"No operations yet.";color:var(--mute);margin-left:-1.8em}
+@media (max-width:760px){.deck{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="padding-bottom:0">
+ <div class="wrap deck">
+  <div class="stats"><div><b id="count">0</b>operations</div><div><b id="found">0 of 2</b>6-operation solutions</div></div>
+  <div><h3>Log, with (J1, J2) after each operation</h3><ol class="log" id="log"></ol></div>
+ </div>
+</section>
+
+<style>
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px 40px;align-items:start}
+.map p{margin:10px 0}
+.legend{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:8px;vertical-align:-3px;border:2px solid var(--ink)}
+#gwrap{min-height:380px;background:var(--panel);border-radius:18px}
+#graph text{font:700 13px Nunito,sans-serif;fill:var(--ink)}
+#graph .ax{font-weight:600;fill:var(--mute)}
+@media (max-width:760px){.map{grid-template-columns:minmax(0,1fr)}#gwrap{min-height:340px}}
+</style>
+<section class="band">
+ <div class="wrap map">
+  <div>
+   <h2>The map of every situation</h2>
+   <p>Each point is a situation: the column shows how much is in J2 and the row how much is in J1. There are 20 combinations, but only 14 can be reached. After any operation, at least one jug is full or empty. That is why the 6 points in the middle are never reached.</p>
+   <p>Your route is shown in orange. The dashed lines show where you can go from where you are.</p>
+   <ul class="legend">
+    <li><i style="background:var(--bg)"></i>Situation that can be reached</li>
+    <li><i style="border-style:dashed;border-color:var(--mute)"></i>Impossible situation</li>
+    <li><i style="background:color-mix(in srgb,var(--good) 30%,var(--bg));border-color:var(--good)"></i>Goal: 2 L in J2</li>
+   </ul>
+  </div>
+  <div class="fig" id="gwrap"><svg id="graph" role="img" aria-label="Grid of the 20 combinations of water in the two jugs, with the route taken"></svg></div>
+ </div>
+</section>
+
+<style>
+.sol{background:var(--panel)}
+.sols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;margin-top:20px}
+.sols ol{padding-left:1.8em;margin:12px 0 14px}.sols li{padding:3px 6px;border-radius:8px}
+.sols li.key{font-weight:700}.sols li.on{background:var(--hl);color:#fff}
+.sols small{color:inherit;opacity:.8;white-space:nowrap}
+.insight{max-width:70ch;font-size:17px;margin:12px 0 0}
+@media (max-width:600px){.sols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band sol">
+ <div class="wrap">
+  <h2>The two shortest solutions</h2>
+  <p class="insight">Without markings, the only way to measure is with the difference between the jugs. When a full jug is poured into the other until that one is full, what is left over is exactly the difference. With 3 and 4 litres, 4 − 3 = 1 and 3 − 1 = 2. The key move in each solution is the pour where only part of the water fits.</p>
+  <div class="sols" id="sols"></div>
+ </div>
+</section>
+
+<style>
+.treeb .txt{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px 40px;align-items:start}
+.treeb p{margin:10px 0}
+.tscroll{overflow-x:auto;background:var(--panel);border-radius:18px;margin-top:14px}
+#tree{display:block;width:100%;min-width:760px}
+#tree text{font:700 13px Nunito,sans-serif;fill:var(--ink)}
+#tree .ax{font-weight:600;fill:var(--mute)}
+#tree .op{font-size:12px;fill:var(--mute)}
+.tog{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
+.tog input{width:20px;height:20px;accent-color:var(--hl);flex:none}
+.swipe{display:none;color:var(--mute);margin:8px 0 0}
+@media (max-width:760px){.treeb .txt{grid-template-columns:minmax(0,1fr)}.swipe{display:block}}
+</style>
+<section class="band treeb">
+ <div class="wrap">
+  <h2>The state tree</h2>
+  <div class="txt">
+   <div>
+    <p>The tree starts with both jugs empty. Each column holds the situations reached with one more operation, so the level is the number of operations made. A situation that has already appeared is not explored again, so each one appears only once.</p>
+    <p>The two branches that reach level 6 are the two shortest solutions. The (3,4) branch ends straight away: everything you can do from there leads to situations already seen.</p>
+   </div>
+   <div>
+    <p>On the links, + means fill, − means empty and J1→J2 means pour J1 into J2. Your current situation is orange and the ones you have visited have a dark outline.</p>
+    <label class="tog" for="rep"><input type="checkbox" id="rep">Also show repeated situations</label>
+   </div>
+  </div>
+  <p class="swipe">Drag the tree sideways to see every level.</p>
+  <div class="tscroll"><svg id="tree" role="img" aria-label="State tree for the two jugs, from level 0 to level 6"></svg></div>
+ </div>
+</section>
+
+<style>
+.quiz{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:20px;align-items:start}
+.quiz fieldset{border:2px solid var(--line);border-radius:16px;padding:14px 18px;margin:0}
+.quiz legend{font-weight:700;padding:0 6px}.quiz label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+.quiz input{width:20px;height:20px;accent-color:var(--hl);flex:none}
+.fb{margin:6px 0 0;min-height:1.5em}.fb.ok{color:var(--good)}.fb.no{color:var(--bad)}
+.los{margin-top:28px;color:var(--mute);font-size:15px}.los ul{margin:6px 0 0;padding-left:1.2em}
+</style>
+<section class="band">
+ <div class="wrap">
+  <h2>Check what you have learned</h2>
+  <div class="quiz" id="quiz"></div>
+  <div class="los"><b>Learning objectives</b>
+   <ul>
+    <li>LO1: predict the result of each operation, especially pouring one jug into the other.</li>
+    <li>LO2: reach 2 litres in J2 with a sequence of operations.</li>
+    <li>LO3: explain how to measure 1 and 2 litres without markings, using the difference between the capacities.</li>
+    <li>LO4: represent the puzzle as a map of (J1, J2) situations and find the shortest path.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<script id="model">
+/* Pure model: state = {a, b}, litres in J1 (cap. 3) and in J2 (cap. 4) */
+const CAP={a:3,b:4};
+const OPS=['F1','F2','E1','E2','P12','P21'];
+const OPNAME={F1:'Fill J1',F2:'Fill J2',E1:'Empty J1',E2:'Empty J2',P12:'Pour J1 into J2',P21:'Pour J2 into J1'};
+const START={a:0,b:0};
+const key=s=>s.a+','+s.b;
+const isGoal=s=>s.b===2;
+function apply(s,op){const {a,b}=s;let n=null;
+ if(op==='F1')n={a:3,b};else if(op==='F2')n={a,b:4};else if(op==='E1')n={a:0,b};else if(op==='E2')n={a,b:0};
+ else if(op==='P12'){const t=Math.min(a,4-b);n={a:a-t,b:b+t}}else if(op==='P21'){const t=Math.min(b,3-a);n={a:a+t,b:b-t}}
+ return n&&(n.a!==a||n.b!==b)?n:null}
+function reach(from){const d={[key(from)]:0},q=[from];while(q.length){const s=q.shift();for(const o of OPS){const n=apply(s,o);if(n&&!(key(n) in d)){d[key(n)]=d[key(s)]+1;q.push(n)}}}return d}
+const REACH=reach(START);
+function distToGoal(s){if(isGoal(s))return 0;const d={[key(s)]:0},q=[s];while(q.length){const x=q.shift();for(const o of OPS){const n=apply(x,o);if(!n||key(n) in d)continue;d[key(n)]=d[key(x)]+1;if(isGoal(n))return d[key(n)];q.push(n)}}return Infinity}
+function bestMoves(s){if(isGoal(s))return[];const d=distToGoal(s);return OPS.filter(o=>{const n=apply(s,o);return n&&distToGoal(n)===d-1})}
+if(typeof module!=='undefined')module.exports={OPS,START,key,isGoal,apply,REACH,distToGoal,bestMoves};
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+const pair=s=>`(${s.a}, ${s.b})`;
+const SOLS=[{name:'Start by filling J1',seq:['F1','P12','F1','P12','E2','P12'],key:3,why:'only 1 L fits, so 2 L stay in J1'},
+ {name:'Start by filling J2',seq:['F2','P21','E1','P21','F2','P21'],key:5,why:'J1 only takes 2 L, so 2 L stay in J2'}];
+let s={...START},hist=[],busy=false,playing=false,demo=false,gen=0,found=new Set();
+
+function paint(){
+ $('w1').style.transform=`scaleY(${s.a/3})`;$('w2').style.transform=`scaleY(${s.b/4})`;
+ $('a').textContent=s.a+' L';$('b').textContent=s.b+' L';$('r2').classList.toggle('goal',isGoal(s));
+}
+async function doMove(op){
+ if(busy||isGoal(s))return;const n=apply(s,op);if(!n)return;
+ const g=gen;busy=true;$('hint').textContent='';
+ hist.push({op,prev:s,next:n});render();
+ const st=$('s-'+op);st.classList.add('on');await sleep(200);if(g!==gen)return;
+ s=n;paint();await sleep(950);st.classList.remove('on');if(g!==gen)return;
+ if(isGoal(s)&&hist.length===6&&!demo)found.add(hist[0].op);
+ busy=false;render();
+}
+function reset(){gen++;playing=false;demo=false;busy=false;s={...START};hist=[];$('hint').textContent='';
+ document.querySelectorAll('.stream').forEach(x=>x.classList.remove('on'));markStep('');paint();render()}
+function undo(){if(busy||playing||!hist.length)return;s=hist.pop().prev;$('hint').textContent='';paint();render()}
+function hint(){
+ if(isGoal(s)){$('hint').textContent='You already have 2 L in J2. Try starting with the other jug.';return}
+ const d=distToGoal(s),m=bestMoves(s).map(o=>OPNAME[o][0].toLowerCase()+OPNAME[o].slice(1));
+ $('hint').textContent='Hint: the best operation now is to '+m.join(' or ')+(d===1?'. 1 operation to go.':'. '+d+' operations to go.');
+}
+function render(){
+ const lock=busy||playing||isGoal(s);
+ document.querySelectorAll('#ctrl button').forEach(b=>b.disabled=lock||!apply(s,b.dataset.op));
+ $('undo').disabled=busy||playing||!hist.length;$('hintb').disabled=busy||playing;
+ const st=$('status');st.className='status';
+ if(isGoal(s)&&!busy){st.classList.add('good');const n=hist.length;
+  st.textContent=demo?'Solution complete: 2 L in J2 in 6 operations. Start over and try it yourself.':n===6?(found.size===2?'You did it in 6 operations and have found both shortest solutions.':'You did it in 6 operations, the minimum possible. There is another 6-operation solution. Can you find it?'):`You have 2 L in J2 after ${n} operations. It can be done in 6. Try again.`}
+ else if(busy)st.textContent='The water is running...';
+ else st.textContent=hist.length?'Which operation comes next?':'Both jugs are empty. Where do you start?';
+ $('count').textContent=hist.length;$('found').textContent=found.size+' of 2';
+ $('log').innerHTML=hist.map(h=>`<li>${OPNAME[h.op]} <span style="white-space:nowrap">→ ${pair(h.next)}</span></li>`).join('');
+ draw();drawTree();
+}
+
+const svg=$('graph');
+function draw(){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const L=56,R=24,T=44,B=70,r=Math.min(19,(W-L-R)/12);
+ const X=b=>L+b*(W-L-R)/4,Y=a=>H-B-a*(H-T-B)/3;
+ let out=`<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--hl)"/></marker></defs>`;
+ for(let b=0;b<=4;b++)out+=`<text class="ax" x="${X(b)}" y="${H-B+r+18}" text-anchor="middle">${b}</text>`;
+ for(let a=0;a<=3;a++)out+=`<text class="ax" x="${L-r-10}" y="${Y(a)+4}" text-anchor="end">${a}</text>`;
+ out+=`<text class="ax" x="${(L+W-R)/2}" y="${H-8}" text-anchor="middle">litres in J2</text>`;
+ out+=`<text class="ax" x="14" y="${(T+H-B)/2}" text-anchor="middle" transform="rotate(-90 14 ${(T+H-B)/2})">litres in J1</text>`;
+ const curve=(p,q,col,w,dash,arrow)=>{const x1=X(p.b),y1=Y(p.a),x2=X(q.b),y2=Y(q.a),dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len,k=.16*len;
+  const cx=(x1+x2)/2+nx*k,cy=(y1+y2)/2+ny*k;const ex=x2-(x2-cx)/Math.hypot(x2-cx,y2-cy)*(r+3),ey=y2-(y2-cy)/Math.hypot(x2-cx,y2-cy)*(r+3);
+  return `<path d="M${x1} ${y1}Q${cx} ${cy} ${ex} ${ey}" fill="none" stroke="${col}" stroke-width="${w}"${dash?' stroke-dasharray="5 5"':''}${arrow?' marker-end="url(#ar)"':''}/>`};
+ if(!busy&&!isGoal(s))for(const o of OPS){const n=apply(s,o);if(n)out+=curve(s,n,'var(--mute)',2,true,false)}
+ hist.forEach(h=>out+=curve(h.prev,h.next,'var(--hl)',4,false,true));
+ for(let a=0;a<=3;a++)for(let b=0;b<=4;b++){const k=a+','+b,ok=k in REACH,goal=b===2,cur=k===key(s);
+  out+=`<circle cx="${X(b)}" cy="${Y(a)}" r="${r}" fill="${goal&&ok?'color-mix(in srgb,var(--good) 30%,var(--bg))':ok?'var(--bg)':'none'}" stroke="${cur?'var(--hl)':goal&&ok?'var(--good)':ok?'var(--ink)':'var(--mute)'}" stroke-width="${cur?4:2}"${ok?'':' stroke-dasharray="4 4" opacity=".6"'}/>`;
+  if(ok)out+=`<text x="${X(b)}" y="${Y(a)+4.5}" text-anchor="middle" font-size="${r<16?11:13}">${a},${b}</text>`;}
+ svg.innerHTML=out;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+const tsvg=$('tree'),SHORT={F1:'+J1',F2:'+J2',E1:'−J1',E2:'−J2',P12:'J1→J2',P21:'J2→J1'};
+function buildTree(rep){const root={s:START,op:null,rep:false,ch:[],d:0},seen=new Set([key(START)]),q=[root];
+ while(q.length){const nd=q.shift();if(isGoal(nd.s))continue;for(const op of OPS){const n=apply(nd.s,op);if(!n)continue;const k=key(n);
+  if(seen.has(k)){if(rep)nd.ch.push({s:n,op,rep:true,ch:[],d:nd.d+1});continue}
+  seen.add(k);const c={s:n,op,rep:false,ch:[],d:nd.d+1};nd.ch.push(c);q.push(c)}}
+ return root}
+function drawTree(){
+ const W=tsvg.clientWidth;if(!W)return;
+ const rp=$('rep').checked,root=buildTree(rp),nw=56,nh=rp?28:32,rowH=rp?38:48,top=46,padX=24;let row=0;
+ const place=n=>{n.ch.forEach(place);n.y=n.ch.length?(n.ch[0].y+n.ch[n.ch.length-1].y)/2:row++};place(root);
+ const H=top+row*rowH+8,colW=(W-2*padX-nw)/6,X=d=>padX+nw/2+d*colW,Y=y=>top+rowH/2+y*rowH;
+ tsvg.setAttribute('height',H);tsvg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const path=new Set(['0,0',...hist.map(h=>key(h.next))]),cur=key(s);
+ const onSol=n=>!n.rep&&(isGoal(n.s)||n.ch.some(onSol));
+ let edges='',nodes='';
+ for(let d=0;d<=6;d++)edges+=`<text class="ax" x="${X(d)}" y="26" text-anchor="middle">Level ${d}</text>`;
+ const walk=n=>{const x=X(n.d),y=Y(n.y);
+  for(const c of n.ch){const cx=X(c.d),cy=Y(c.y),x1=x+nw/2,x2=cx-nw/2,mx=(x1+x2)/2,sol=onSol(c);
+   edges+=`<path d="M${x1} ${y}C${mx} ${y} ${mx} ${cy} ${x2} ${cy}" fill="none" stroke="${sol?'var(--good)':'var(--line)'}" stroke-width="${sol?3.5:2}"${c.rep?' stroke-dasharray="4 4"':''}/>`;
+   edges+=`<text class="op" x="${x2-6}" y="${cy-7}" text-anchor="end">${SHORT[c.op]}</text>`;walk(c)}
+  const k=key(n.s),goal=isGoal(n.s)&&!n.rep,isCur=k===cur&&!n.rep;
+  nodes+=`<g${n.rep?' opacity=".5"':''}><rect x="${x-nw/2}" y="${y-nh/2}" width="${nw}" height="${nh}" rx="8" fill="${goal?'color-mix(in srgb,var(--good) 30%,var(--bg))':'var(--bg)'}" stroke="${isCur?'var(--hl)':goal?'var(--good)':path.has(k)&&!n.rep?'var(--ink)':'var(--line)'}" stroke-width="${isCur?4:2}"${n.rep?' stroke-dasharray="4 3"':''}/><text x="${x}" y="${y+4.5}" text-anchor="middle">${n.s.a},${n.s.b}</text></g>`};
+ walk(root);tsvg.innerHTML=edges+nodes;
+}
+const rot=new ResizeObserver(drawTree);rot.observe(tsvg);
+$('rep').addEventListener('change',drawTree);
+
+$('sols').innerHTML=SOLS.map((o,i)=>{let x={...START};const lis=o.seq.map((op,j)=>{x=apply(x,op);const k=j===o.key;
+ return `<li id="st${i}-${j}"${k?' class="key"':''}>${OPNAME[op]} <small>→ ${pair(x)}</small>${k?`, the key move: ${o.why}`:''}</li>`}).join('');
+ return `<div><h3>${o.name}</h3><ol>${lis}</ol><button data-i="${i}">Watch it in the jugs</button></div>`}).join('');
+function markStep(id){document.querySelectorAll('.sols li').forEach(li=>li.classList.toggle('on',li.id===id))}
+async function play(i){reset();playing=true;demo=true;const g=gen;render();
+ document.querySelector('.scene').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});await sleep(500);
+ for(let j=0;j<SOLS[i].seq.length;j++){if(g!==gen)return;markStep(`st${i}-${j}`);await doMove(SOLS[i].seq[j]);if(g!==gen)return;await sleep(700)}
+ playing=false;markStep('');render();}
+document.querySelectorAll('.sols button').forEach(b=>b.addEventListener('click',()=>play(+b.dataset.i)));
+
+const QUIZ=[
+ {lo:'LO1',q:'J1 has 3 L and J2 has 2 L. You pour J1 into J2. How much ends up in each?',o:['J1 0 L, J2 5 L','J1 1 L, J2 4 L','J1 0 L, J2 4 L'],a:1,e:'Only 2 L fit in J2. The pour stops when J2 is full, leaving 1 L in J1.'},
+ {lo:'LO1',q:'J2 has 4 L and J1 is empty. You pour J2 into J1. What happens?',o:['J2 ends up empty','J1 has 3 L and J2 has 1 L','Each jug has 2 L'],a:1,e:'J1 fills with 3 L and J2 keeps what is left over: 4 − 3 = 1 L.'},
+ {lo:'LO3',q:'What is the key move in the solution that starts by filling J1?',o:['Filling J1 a second time','Pouring the full J1 into J2, which already has 3 L','Emptying J2'],a:1,e:'Only 1 L fits in J2, so exactly 2 L stay in J1. Then you just move them into the empty J2.'},
+ {lo:'LO2',q:'How many operations does the shortest solution take?',o:['4','6','8'],a:1,e:'Six, and there are two six-operation solutions: one starts with J1 and the other with J2.'},
+ {lo:'LO4',q:'Why can you never have 1 L in each jug at the same time?',o:['Because 1 + 1 = 2 and the puzzle would be over','After any operation, at least one jug is full or empty','Because J1 is smaller than J2'],a:1,e:'Filling leaves a jug full, emptying leaves it empty, and pouring either empties one jug or fills the other. The situations in the middle of the grid never appear.'}];
+$('quiz').innerHTML=QUIZ.map((x,i)=>`<fieldset><legend>${x.lo}. ${x.q}</legend>${x.o.map((t,j)=>`<label for="q${i}-${j}"><input type="radio" name="q${i}" id="q${i}-${j}" value="${j}">${t}</label>`).join('')}<p class="fb" id="fb${i}" aria-live="polite"></p></fieldset>`).join('');
+$('quiz').addEventListener('change',e=>{const [i,j]=e.target.id.slice(1).split('-').map(Number),x=QUIZ[i],ok=j===x.a,fb=$('fb'+i);
+ fb.className='fb '+(ok?'ok':'no');fb.textContent=(ok?'Correct. ':'Not quite. ')+x.e;});
+
+document.querySelectorAll('#ctrl button').forEach(b=>b.addEventListener('click',()=>doMove(b.dataset.op)));
+$('undo').addEventListener('click',undo);$('reset').addEventListener('click',reset);$('hintb').addEventListener('click',hint);
+paint();render();
+}
+</script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/lab-nav.js"></script>
+</body>
+</html>

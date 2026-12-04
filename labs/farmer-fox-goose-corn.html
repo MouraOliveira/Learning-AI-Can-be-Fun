@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Farmer, Fox, Goose and Corn</title>
+<meta name="description" content="Interactive lab for the farmer, fox, goose and corn river-crossing puzzle.">
+<meta name="lab-los" content="LO1 Identify the pairs that cannot be left alone; LO2 Carry out a valid sequence of crossings; LO3 Explain why the goose has to go back; LO4 Represent the puzzle as a state graph and find the shortest path">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, warm and clear, for school students
+   IDEA a picture-book river crossing that behaves like a board game with a state map beside it
+   PICTURE the river scene, large, with farmer, boat, fox, goose and corn moving bank to bank
+   COLOUR river blue and grass green fields, fox orange as the accent, corn yellow, ink near-black green
+   TYPE Fredoka for titles, Nunito for text
+   LAYOUT title over full-width scene, then controls and log in two columns; stacks below 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1a1d);--ink:light-dark(#16262a,#e8f1ee);--mute:light-dark(#4b5f63,#a9bcb8);--sky:light-dark(#cfe8f1,#11293a);--hill:light-dark(#a9cf86,#1f3d2c);--grass:light-dark(#6ea53b,#3b6a2a);--earth:light-dark(#8b6a3f,#4f3c24);--river:light-dark(#2b8db0,#1a5770);--river2:light-dark(#1d7092,#123f55);--sun:light-dark(#ffd75e,#e9eef5);--fox:#e3692b;--corn:#f2c230;--hl:light-dark(#d4470c,#ff8f52);--bad:light-dark(#b3261e,#ff7b72);--good:light-dark(#2e7d32,#7fd88d);--panel:light-dark(#eef5f2,#14272b);--line:light-dark(#c9d8d3,#2c4449)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button{font:600 16px/1.2 Nunito,sans-serif;min-height:44px;padding:10px 16px;border-radius:12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:var(--panel)}button:focus-visible,input:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sky);padding-bottom:0}
+.head{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head p{margin:0;max-width:60ch;font-size:17px}
+.scene{position:relative;container-type:inline-size;aspect-ratio:1000/440;border-radius:18px 18px 0 0;overflow:hidden}
+.scene>svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.tok{position:absolute;transform:translateX(-50%);transition:left .9s ease-in-out,bottom .3s ease;width:9cqw;pointer-events:none}
+.tok svg{display:block;width:100%;height:auto;overflow:visible}
+.tok.eaten{opacity:.25;filter:grayscale(1)}
+#boat{width:19cqw;bottom:20%;z-index:1}#farmer{width:5.6cqw;z-index:3}.item{z-index:2}
+.bank{position:absolute;top:10px;font:600 14px/1.2 Nunito,sans-serif;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:4px 10px;border-radius:99px}
+.bank.l{left:10px}.bank.r{right:10px}
+@media (max-width:600px){.scene{aspect-ratio:1000/640}.tok{width:11cqw}#farmer{width:7cqw}#boat{width:22cqw}.bank{font-size:13px}}
+</style>
+<section class="band top">
+ <div class="wrap">
+  <div class="head">
+   <h1>Farmer, Fox, Goose and Corn</h1>
+   <p>The boat carries the farmer and one passenger. Left alone, the fox eats the goose and the goose eats the corn. Can you get all three to the other bank?</p>
+  </div>
+  <div class="scene" id="scene" aria-label="River with the farmer, the boat, the fox, the goose and the basket of corn">
+   <svg class="bg" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
+    <rect width="1000" height="440" fill="var(--sky)"/>
+    <circle cx="860" cy="78" r="34" fill="var(--sun)"/>
+    <path d="M0 236Q160 150 330 214T650 194T1000 206V440H0Z" fill="var(--hill)"/>
+    <rect y="286" width="1000" height="154" fill="var(--river)"/>
+    <rect y="366" width="1000" height="74" fill="var(--river2)"/>
+    <g stroke="var(--sky)" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55" id="waves"></g>
+    <path d="M0 280H312Q330 300 320 440H0Z" fill="var(--earth)"/>
+    <path d="M0 262H300Q320 266 318 286H0Z" fill="var(--grass)"/>
+    <path d="M1000 280H688Q670 300 680 440H1000Z" fill="var(--earth)"/>
+    <path d="M1000 262H700Q680 266 682 286H1000Z" fill="var(--grass)"/>
+    <g stroke="var(--grass)" stroke-width="4" stroke-linecap="round"><path d="M296 268l-8-34M304 270l4-30M286 268l-14-22M706 268l8-34M696 270l-4-30M714 268l14-22"/></g>
+   </svg>
+   <span class="bank l">Starting bank</span><span class="bank r">Far bank</span>
+   <div class="tok" id="boat"><svg viewBox="0 0 200 60"><path d="M4 14H196L170 56H30Z" fill="#7a4f2a"/><path d="M4 14H196L190 24H10Z" fill="#a4703e"/><path d="M22 36H178" stroke="#5b3a1f" stroke-width="3"/></svg></div>
+   <div class="tok" id="farmer"><svg viewBox="0 0 60 110"><rect x="16" y="50" width="28" height="44" rx="8" fill="#2f5f9e"/><rect x="21" y="60" width="18" height="34" fill="#3b78c4"/><rect x="18" y="88" width="9" height="20" rx="3" fill="#2a3a52"/><rect x="33" y="88" width="9" height="20" rx="3" fill="#2a3a52"/><circle cx="30" cy="36" r="13" fill="#e9b48a"/><ellipse cx="30" cy="25" rx="27" ry="6" fill="#d9b44a"/><path d="M17 25Q19 8 30 8T43 25Z" fill="#e8c862"/><path d="M17 22H43" stroke="#a2421f" stroke-width="3"/><circle cx="35" cy="36" r="1.8" fill="#16262a"/></svg></div>
+   <div class="tok item" id="t-R"><svg viewBox="0 0 100 80"><path d="M30 52Q4 56 2 32Q14 44 30 42Z" fill="var(--fox)"/><path d="M2 32Q4 40 10 42Q6 36 8 30Z" fill="#fff"/><ellipse cx="46" cy="52" rx="26" ry="14" fill="var(--fox)"/><rect x="30" y="58" width="6" height="18" rx="3" fill="#3a2418"/><rect x="56" y="58" width="6" height="18" rx="3" fill="#3a2418"/><circle cx="72" cy="38" r="13" fill="var(--fox)"/><path d="M80 34L98 42L80 48Z" fill="var(--fox)"/><path d="M84 44L98 42L86 49Z" fill="#fff"/><path d="M62 30L66 12L74 27Z M72 27L80 12L82 31Z" fill="#c4521d"/><circle cx="76" cy="36" r="2" fill="#16262a"/><circle cx="98" cy="42" r="2" fill="#16262a"/></svg></div>
+   <div class="tok item" id="t-G"><svg viewBox="0 0 100 90"><path d="M64 60Q70 40 70 26" stroke="#f7f7f2" stroke-width="12" stroke-linecap="round" fill="none"/><ellipse cx="44" cy="62" rx="30" ry="17" fill="#f7f7f2" stroke="#8fa2a6" stroke-width="2"/><path d="M26 58Q44 48 60 60Q44 70 26 58Z" fill="#c9d3d5"/><circle cx="72" cy="22" r="10" fill="#f7f7f2" stroke="#8fa2a6" stroke-width="2"/><path d="M80 20L94 25L80 28Z" fill="#f08a24"/><circle cx="74" cy="20" r="1.8" fill="#16262a"/><path d="M40 78V88M52 78V88" stroke="#f08a24" stroke-width="4" stroke-linecap="round"/></svg></div>
+   <div class="tok item" id="t-M"><svg viewBox="0 0 100 90"><g id="cob"><ellipse cx="34" cy="30" rx="9" ry="22" fill="var(--corn)" transform="rotate(-14 34 30)"/></g><ellipse cx="52" cy="26" rx="9" ry="22" fill="#f6d354"/><ellipse cx="68" cy="31" rx="9" ry="22" fill="var(--corn)" transform="rotate(16 68 31)"/><path d="M44 44Q40 20 30 14M62 44Q66 20 78 16" stroke="#6a9a2e" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M14 44H86L78 86H22Z" fill="#a8743a"/><path d="M12 42H88V50H12Z" fill="#8a5a2a"/><path d="M18 60H82M20 72H80M36 50V86M50 50V86M64 50V86" stroke="#7a4f22" stroke-width="2.5"/></svg></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.play{padding-top:0}
+.deck{background:var(--panel);border-radius:0 0 18px 18px;padding:18px clamp(14px,2.5vw,28px) 22px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px 36px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.ctrl .go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.ctrl .go:hover:not(:disabled){background:var(--hl);border-color:var(--hl)}
+.status{font-size:18px;font-weight:700;margin:6px 0 0;min-height:2.6em}
+.status.bad{color:var(--bad)}.status.good{color:var(--good)}
+.hint{margin:6px 0 0;color:var(--mute)}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:6px}.stats b{display:block;font:600 34px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.log{margin:8px 0 0;padding-left:1.6em;max-height:230px;overflow:auto}.log li{padding:2px 0}
+.log:empty::before{content:"No crossings yet.";color:var(--mute);margin-left:-1.6em}
+@media (max-width:760px){.deck{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band play">
+ <div class="wrap">
+  <div class="deck">
+   <div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="ctrl" id="ctrl">
+     <button class="go" id="b-R" data-c="R">Take the fox</button>
+     <button class="go" id="b-G" data-c="G">Take the goose</button>
+     <button class="go" id="b-M" data-c="M">Take the corn</button>
+     <button class="go" id="b-0" data-c="">Cross alone</button>
+    </div>
+    <div class="ctrl">
+     <button id="undo">Undo</button>
+     <button id="reset">Start over</button>
+     <button id="hintb">Give me a hint</button>
+    </div>
+    <p class="hint" id="hint" aria-live="polite"></p>
+   </div>
+   <div>
+    <div class="stats"><div><b id="count">0</b>crossings</div><div><b id="found">0 of 2</b>7-crossing solutions</div></div>
+    <h3>Log</h3>
+    <ol class="log" id="log"></ol>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:24px 40px;align-items:start}
+.map p{margin:10px 0}
+.legend{list-style:none;padding:0;margin:14px 0;display:grid;gap:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-2px;border:2px solid var(--ink)}
+#gwrap{min-height:330px;background:var(--panel);border-radius:18px}
+#graph text{font:700 13px Nunito,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.gnote{font-weight:700;color:var(--bad);min-height:1.5em}
+@media (max-width:760px){.map{grid-template-columns:minmax(0,1fr)}#gwrap{min-height:600px}}
+</style>
+<section class="band">
+ <div class="wrap map">
+  <div>
+   <h2>The map of every situation</h2>
+   <p>Each box is a possible situation: whatever is still on the starting bank sits left of the blue strip, and whatever has crossed sits to the right. There are 16 combinations, but only 10 are safe. The other 6 leave someone to be eaten, so they are not on the map.</p>
+   <p>The lines are crossings, labelled with who rides in the boat. Your route is shown in orange.</p>
+   <ul class="legend">
+    <li><i style="background:#2f5f9e"></i>The farmer</li>
+    <li><i style="background:var(--fox)"></i>F, the fox</li>
+    <li><i style="background:#f7f7f2"></i>G, the goose</li>
+    <li><i style="background:var(--corn)"></i>C, the corn</li>
+   </ul>
+   <p class="gnote" id="gnote"></p>
+  </div>
+  <div class="fig" id="gwrap"><svg id="graph" role="img" aria-label="Graph of the 10 safe states and the crossings between them"></svg></div>
+ </div>
+</section>
+
+<style>
+.sol{background:var(--panel)}
+.sols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;margin-top:20px}
+.sols ol{padding-left:1.6em;margin:12px 0 14px}.sols li{padding:3px 6px;border-radius:8px}
+.sols li.key{font-weight:700}.sols li.on{background:var(--hl);color:#fff}
+.insight{max-width:70ch;font-size:17px;margin:12px 0 0}
+@media (max-width:600px){.sols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band sol">
+ <div class="wrap">
+  <h2>The two shortest solutions</h2>
+  <p class="insight">The goose is the only one that clashes with the other two, so it can never be left alone with either of them. The fox and the corn are fine together. The key move is the 4th crossing, when the farmer brings the goose back. It looks like a step backwards, but it is what keeps every forbidden pair from being left alone.</p>
+  <div class="sols" id="sols"></div>
+ </div>
+</section>
+
+<style>
+.treeb .txt{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px 40px;align-items:start}
+.treeb p{margin:10px 0}
+.tscroll{overflow-x:auto;background:var(--panel);border-radius:18px;margin-top:14px}
+#tree{display:block;width:100%;min-width:820px}
+#tree text{font:700 13px Nunito,sans-serif;fill:var(--ink)}
+#tree .ax{font-weight:600;fill:var(--mute)}
+#tree .op{font-size:12px;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:3px}
+.tog{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
+.tog input{width:20px;height:20px;accent-color:var(--hl);flex:none}
+.swipe{display:none;color:var(--mute);margin:8px 0 0}
+@media (max-width:760px){.treeb .txt{grid-template-columns:minmax(0,1fr)}.swipe{display:block}}
+</style>
+<section class="band treeb">
+ <div class="wrap">
+  <h2>The state tree</h2>
+  <div class="txt">
+   <div>
+    <p>The tree starts with everyone on the starting bank. Each column holds the situations reached with one more crossing, so the level is the number of crossings made. A situation that has already appeared is not explored again.</p>
+    <p>At level 1 there is only one safe option: take the goose. At level 3 the tree splits into two branches, taking the fox or taking the corn. The fox branch reaches the end in 7 crossings. The corn branch stops at level 4, because its next move leads to a situation the fox branch had already found at level 5. Turn on repeated situations to see that link: from there on, the two solutions are the same.</p>
+   </div>
+   <div>
+    <p>Each box uses the map's drawing: whatever is left of the blue strip has not crossed yet. Each link shows who goes with the farmer, or – when he crosses alone. Your current situation is orange and the ones you have visited have a dark outline.</p>
+    <label class="tog" for="rep"><input type="checkbox" id="rep">Show repeated situations</label>
+    <label class="tog" for="bad"><input type="checkbox" id="bad">Show forbidden situations</label>
+   </div>
+  </div>
+  <p class="swipe">Drag the tree sideways to see every level.</p>
+  <div class="tscroll"><svg id="tree" role="img" aria-label="State tree for the farmer, fox, goose and corn, from level 0 to level 7"></svg></div>
+ </div>
+</section>
+
+<style>
+.quiz{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:20px}
+.quiz fieldset{border:2px solid var(--line);border-radius:16px;padding:14px 18px;margin:0}
+.quiz legend{font-weight:700;padding:0 6px}.quiz label{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+.quiz input{width:20px;height:20px;accent-color:var(--hl)}
+.fb{margin:6px 0 0;min-height:1.5em}.fb.ok{color:var(--good)}.fb.no{color:var(--bad)}
+.los{margin-top:28px;color:var(--mute);font-size:15px}.los ul{margin:6px 0 0;padding-left:1.2em}
+</style>
+<section class="band">
+ <div class="wrap">
+  <h2>Check what you have learned</h2>
+  <div class="quiz" id="quiz"></div>
+  <div class="los"><b>Learning objectives</b>
+   <ul>
+    <li>LO1: identify the pairs that cannot be left alone on a bank.</li>
+    <li>LO2: get everyone to the other bank with a valid sequence of crossings.</li>
+    <li>LO3: explain why the goose has to be brought back.</li>
+    <li>LO4: represent the puzzle as a state map and find the shortest path.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<script id="model">
+/* Pure model: state = bank (0 start, 1 far) of A (farmer), R (fox), G (goose), M (corn) */
+const ITEMS=['R','G','M'];
+const NAMES={R:'the fox',G:'the goose',M:'the corn'};
+const START={A:0,R:0,G:0,M:0};
+const key=s=>''+s.A+s.R+s.G+s.M;
+const fromKey=k=>({A:+k[0],R:+k[1],G:+k[2],M:+k[3]});
+const canCarry=(s,c)=>!c||s[c]===s.A;
+function move(s,c){if(!canCarry(s,c))return null;const n={...s,A:1-s.A};if(c)n[c]=1-s[c];return n}
+function problems(s){const out=[];if(s.R===s.G&&s.G!==s.A)out.push({who:'G',msg:'The fox ate the goose.'});if(s.G===s.M&&s.G!==s.A)out.push({who:'M',msg:'The goose ate the corn.'});return out}
+const isGoal=s=>key(s)==='1111';
+const ALL=Array.from({length:16},(_,i)=>fromKey(i.toString(2).padStart(4,'0')));
+const SAFE=ALL.filter(s=>!problems(s).length);
+function edges(){const out=[],seen=new Set();for(const s of SAFE)for(const c of ['',...ITEMS]){const n=move(s,c);if(!n||problems(n).length)continue;const a=key(s),b=key(n),id=[a,b].sort().join('|');if(!seen.has(id)){seen.add(id);out.push({a,b,c,id})}}return out}
+function distTo(goal){const d={[goal]:0},q=[goal];while(q.length){const k=q.shift(),s=fromKey(k);for(const c of ['',...ITEMS]){const n=move(s,c);if(!n||problems(n).length)continue;const nk=key(n);if(!(nk in d)){d[nk]=d[k]+1;q.push(nk)}}}return d}
+const DIST=distTo('1111');
+function bestMoves(s){if(problems(s).length||isGoal(s))return[];return ['',...ITEMS].filter(c=>{const n=move(s,c);return n&&!problems(n).length&&DIST[key(n)]===DIST[key(s)]-1})}
+if(typeof module!=='undefined')module.exports={move,problems,key,fromKey,SAFE,edges,DIST,bestMoves,START,isGoal,ALL};
+</script>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+const SLOT=[{R:6,G:15,M:24},{R:76,G:85,M:94}],BOATX=[37,63];
+const SOLS=[{name:'Take the fox first',seq:['G','','R','G','M','','G']},{name:'Take the corn first',seq:['G','','M','G','R','','G']}];
+const LAY={'0000':[0,0],'1010':[1,0],'0010':[2,0],'1110':[3,-1],'1011':[3,1],'0100':[4,-1],'0001':[4,1],'1101':[5,0],'0101':[6,0],'1111':[7,0]};
+const EDGES=edges();
+let s={...START},v={...START,board:null},hist=[],dead=null,busy=false,playing=false,demo=false,gen=0,found=new Set();
+
+function cap(t){return t[0].toUpperCase()+t.slice(1)}
+const DISP={R:'F',G:'G',M:'C'};
+function verb(c,side){if(!c)return side?'Return alone':'Cross alone';return side===0?'Take '+NAMES[c]:'Bring '+NAMES[c]+' back'}
+function paint(){
+ const b=v.A;
+ $('boat').style.left=BOATX[b]+'%';
+ const f=$('farmer');f.style.left=(BOATX[b]-4)+'%';f.style.bottom='27%';
+ for(const it of ITEMS){const t=$('t-'+it);
+  if(v.board===it){t.style.left=(BOATX[b]+4)+'%';t.style.bottom='28%'}
+  else{t.style.left=SLOT[v[it]][it]+'%';t.style.bottom='37%'}
+  t.classList.toggle('eaten',!!dead&&dead.some(p=>p.who===it));}
+}
+async function doMove(c){
+ if(busy||dead||isGoal(s))return;
+ const n=move(s,c);if(!n)return;
+ const g=gen;busy=true;$('hint').textContent='';render();
+ v.board=c||null;paint();await sleep(c?350:0);if(g!==gen)return;
+ v.A=n.A;paint();await sleep(950);if(g!==gen)return;
+ hist.push({c,prev:s,next:n});s=n;v={...n,board:null};
+ const pr=problems(s);if(pr.length)dead=pr;
+ if(isGoal(s)&&hist.length===7&&!playing)found.add(hist[2].c);
+ busy=false;paint();render();
+}
+function reset(){gen++;playing=false;demo=false;busy=false;s={...START};v={...START,board:null};hist=[];dead=null;$('hint').textContent='';markStep(-1);paint();render()}
+function undo(){if(busy||playing||!hist.length)return;const h=hist.pop();s=h.prev;v={...s,board:null};dead=null;$('hint').textContent='';paint();render()}
+function hint(){
+ if(dead){$('hint').textContent='First undo the last crossing: in this situation someone has already been eaten.';return}
+ if(isGoal(s)){$('hint').textContent='Everyone is across. Try finding the other solution.';return}
+ const m=bestMoves(s).map(c=>c?(s.A?'bring '+NAMES[c]+' back':'take '+NAMES[c]):(s.A?'return alone':'cross alone'));
+ $('hint').textContent='Hint: from here, the best move is to '+m.join(' or ')+(DIST[key(s)]===1?'. 1 crossing to go.':'. '+DIST[key(s)]+' crossings to go.');
+}
+function render(){
+ const lock=busy||playing||!!dead||isGoal(s);
+ for(const b of document.querySelectorAll('#ctrl button')){const c=b.dataset.c;b.disabled=lock||!canCarry(s,c);
+  if(c)b.textContent=(s[c]===s.A&&s.A===1?'Bring back ':'Take ')+NAMES[c];}
+ $('undo').disabled=busy||playing||!hist.length;$('hintb').disabled=busy||playing;
+ const st=$('status');st.className='status';
+ if(dead){st.classList.add('bad');st.textContent=dead.map(p=>p.msg).join(' ')+' Undo the last crossing or start over.'}
+ else if(isGoal(s)){st.classList.add('good');const n=hist.length;
+  st.textContent=demo?'Solution complete: everyone crossed in 7 crossings. Start over and try it yourself.':n===7?(found.size===2?'You did it in 7 crossings and have found both shortest solutions.':'You did it in 7 crossings, the minimum possible. There is another 7-crossing solution. Can you find it?'):`Everyone crossed in ${n} crossings. It can be done in 7. Try again.`}
+ else if(busy)st.textContent='The boat is crossing...';
+ else st.textContent=hist.length?`The farmer is on the ${s.A?'far':'starting'} bank. What does he take now?`:'What does the farmer take on the first crossing?';
+ $('count').textContent=hist.length;$('found').textContent=found.size+' of 2';
+ $('log').innerHTML=hist.map(h=>`<li>${verb(h.c,h.prev.A)} ${h.prev.A?'←':'→'}</li>`).join('');
+ const lg=$('log');lg.scrollTop=lg.scrollHeight;
+ $('gnote').textContent=dead?'The current situation is forbidden, so it is not on the map.':'';
+ draw();drawTree();
+}
+
+const svg=$('graph');
+const COL={A:'#2f5f9e',R:'var(--fox)',G:'#f7f7f2',M:'var(--corn)'};
+function draw(){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const hz=W>=560,nw=hz?Math.min(74,W/10):70,nh=hz?44:40;
+ const pos=k=>{const [d,b]=LAY[k];return hz?[nw/2+16+d*(W-nw-32)/7,H/2+b*Math.min(84,H*.28)]:[W/2+b*Math.min(100,W*.28),nh/2+24+d*(H-nh-48)/7]};
+ const path=[key(START),...hist.map(h=>key(h.next))];const on=new Set();
+ for(let i=1;i<path.length;i++)on.add([path[i-1],path[i]].sort().join('|'));
+ const cur=dead?null:key(s);let out='';
+ for(const e of EDGES){const [x1,y1]=pos(e.a),[x2,y2]=pos(e.b),hot=on.has(e.id);
+  out+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hot?'var(--hl)':'var(--line)'}" stroke-width="${hot?5:3}"/>`;
+  out+=`<text x="${(x1+x2)/2}" y="${(y1+y2)/2+(hz?-8:4)}" text-anchor="middle" dx="${hz?0:12}">${DISP[e.c]||'–'}</text>`;}
+ for(const k of Object.keys(LAY)){const [x,y]=pos(k),st=fromKey(k),isCur=k===cur,seen=path.includes(k);
+  out+=`<rect x="${x-nw/2}" y="${y-nh/2}" width="${nw}" height="${nh}" rx="9" fill="var(--bg)" stroke="${isCur?'var(--hl)':seen?'var(--ink)':'var(--line)'}" stroke-width="${isCur?4:2}"/>`;
+  out+=`<rect x="${x-3}" y="${y-nh/2+2}" width="6" height="${nh-4}" fill="var(--river)"/>`;
+  ['A','R','G','M'].forEach((w,i)=>{const sx=st[w]?1:-1,cx=x+sx*(nw/4+(i%2?6:-6)*(nw/74)),cy=y+(i<2?-8:8);
+   out+=`<circle cx="${cx}" cy="${cy}" r="5.5" fill="${COL[w]}" stroke="var(--ink)" stroke-width="1.2"/>`});
+  if(k==='0000'||k==='1111')out+=`<text x="${x}" y="${hz?y+nh/2+18:y}" dx="${hz?0:(k==='0000'?-nw/2-8:-nw/2-8)}" text-anchor="${hz?'middle':'end'}">${k==='0000'?'start':'end'}</text>`;}
+ svg.innerHTML=out;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+const tsvg=$('tree');
+function buildTree(rep,bad){const root={s:{...START},c:null,kind:'ok',ch:[],d:0},seen=new Set([key(START)]),q=[root];
+ while(q.length){const nd=q.shift();if(isGoal(nd.s))continue;for(const c of ['',...ITEMS]){const n=move(nd.s,c);if(!n)continue;const k=key(n),ch={s:n,c,ch:[],d:nd.d+1,kind:'ok'};
+  if(problems(n).length){if(bad){ch.kind='bad';nd.ch.push(ch)}continue}
+  if(seen.has(k)){if(rep){ch.kind='rep';nd.ch.push(ch)}continue}
+  seen.add(k);nd.ch.push(ch);q.push(ch)}}
+ return root}
+function drawTree(){
+ const W=tsvg.clientWidth;if(!W)return;
+ const rp=$('rep').checked,bd=$('bad').checked,root=buildTree(rp,bd),nw=64,nh=40,rowH=rp||bd?50:58,top=46,padX=20;let row=0;
+ const place=n=>{n.ch.forEach(place);n.y=n.ch.length?(n.ch[0].y+n.ch[n.ch.length-1].y)/2:row++};place(root);
+ const H=top+row*rowH+8,colW=(W-2*padX-nw)/7,X=d=>padX+nw/2+d*colW,Y=y=>top+rowH/2+y*rowH;
+ tsvg.setAttribute('height',H);tsvg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const path=new Set([key(START),...hist.map(h=>key(h.next))]),cur=dead?null:key(s);
+ const onSol=n=>n.kind!=='bad'&&(isGoal(n.s)||n.ch.some(onSol));
+ let edges='',nodes='';
+ for(let d=0;d<=7;d++)edges+=`<text class="ax" x="${X(d)}" y="26" text-anchor="middle">Level ${d}</text>`;
+ const walk=n=>{const x=X(n.d),y=Y(n.y);
+  for(const c of n.ch){const cy=Y(c.y),x1=x+nw/2,x2=X(c.d)-nw/2,mx=(x1+x2)/2,sol=onSol(c);
+   edges+=`<path d="M${x1} ${y}C${mx} ${y} ${mx} ${cy} ${x2} ${cy}" fill="none" stroke="${c.kind==='bad'?'var(--bad)':sol?'var(--good)':'var(--line)'}" stroke-width="${sol&&c.kind==='ok'?3.5:2}"${c.kind!=='ok'?' stroke-dasharray="4 4"':''}${c.kind==='bad'?' opacity=".6"':''}/>`;
+   edges+=`<text class="op" x="${x2-5}" y="${cy-8}" text-anchor="end">${DISP[c.c]||'–'}</text>`;walk(c)}
+  const k=key(n.s),st=n.s,goal=isGoal(st),isCur=k===cur&&n.kind==='ok';
+  const stroke=n.kind==='bad'?'var(--bad)':isCur?'var(--hl)':goal?'var(--good)':path.has(k)&&n.kind==='ok'?'var(--ink)':'var(--line)';
+  let g=`<rect x="${x-nw/2}" y="${y-nh/2}" width="${nw}" height="${nh}" rx="8" fill="${goal&&n.kind!=='bad'?'color-mix(in srgb,var(--good) 30%,var(--bg))':'var(--bg)'}" stroke="${stroke}" stroke-width="${isCur?4:2}"${n.kind!=='ok'?' stroke-dasharray="4 3"':''}/>`;
+  g+=`<rect x="${x-3}" y="${y-nh/2+2}" width="6" height="${nh-4}" fill="var(--river)"/>`;
+  ['A','R','G','M'].forEach((w,i)=>{const sx=st[w]?1:-1,cx=x+sx*(nw/4+(i%2?6:-6)*(nw/74)),cy=y+(i<2?-8:8);
+   g+=`<circle cx="${cx}" cy="${cy}" r="5" fill="${COL[w]}" stroke="var(--ink)" stroke-width="1.2"/>`});
+  nodes+=`<g${n.kind==='ok'?'':' opacity=".55"'}>${g}</g>`};
+ walk(root);tsvg.innerHTML=edges+nodes;
+}
+const rot=new ResizeObserver(drawTree);rot.observe(tsvg);
+$('rep').addEventListener('change',drawTree);$('bad').addEventListener('change',drawTree);
+
+$('sols').innerHTML=SOLS.map((o,i)=>{let side=0;const lis=o.seq.map((c,j)=>{const t=`<li id="st${i}-${j}"${j===3?' class="key"':''}>${verb(c,side)}${j===3?', the key move':''}</li>`;side=1-side;return t}).join('');
+ return `<div><h3>${o.name}</h3><ol>${lis}</ol><button id="play${i}" data-i="${i}">Watch it on the river</button></div>`}).join('');
+function markStep(id){for(const li of document.querySelectorAll('.sols li'))li.classList.toggle('on',li.id===id)}
+async function play(i){reset();playing=true;demo=true;const g=gen;render();
+ $('scene').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});await sleep(500);
+ for(let j=0;j<7;j++){if(g!==gen)return;markStep(`st${i}-${j}`);await doMove(SOLS[i].seq[j]);if(g!==gen)return;await sleep(700)}
+ playing=false;markStep(-1);render();}
+for(const b of document.querySelectorAll('.sols button'))b.addEventListener('click',()=>play(+b.dataset.i));
+
+const QUIZ=[
+ {lo:'LO1',q:'Which pair can safely be left alone on a bank?',o:['The fox and the goose','The goose and the corn','The fox and the corn'],a:2,e:'Foxes do not eat corn. The goose is always either the one in danger or the one causing it.'},
+ {lo:'LO3',q:'What must the first crossing be?',o:['Take the fox','Take the goose','Take the corn','Cross alone'],a:1,e:'Any other choice leaves the goose alone with the fox or with the corn.'},
+ {lo:'LO3',q:'On the 4th crossing, what does the farmer do?',o:['Returns alone','Brings the goose back','Takes the last item'],a:1,e:'After the 3rd crossing the goose is with the fox or with the corn. It has to go back with the farmer.'},
+ {lo:'LO2',q:'How many crossings does the shortest solution take?',o:['5','7','9'],a:1,e:'Seven: four trips over and three back. On the map it is the shortest path from start to end.'},
+ {lo:'LO4',q:'Of the 16 possible combinations, how many are safe?',o:['8','10','12','16'],a:1,e:'Ten. The other 6 leave the fox with the goose, or the goose with the corn, without the farmer.'}];
+$('quiz').innerHTML=QUIZ.map((x,i)=>`<fieldset><legend>${x.lo}. ${x.q}</legend>${x.o.map((t,j)=>`<label for="q${i}-${j}"><input type="radio" name="q${i}" id="q${i}-${j}" value="${j}">${t}</label>`).join('')}<p class="fb" id="fb${i}" aria-live="polite"></p></fieldset>`).join('');
+$('quiz').addEventListener('change',e=>{const [i,j]=e.target.id.slice(1).split('-').map(Number),x=QUIZ[i],ok=j===x.a,fb=$('fb'+i);
+ fb.className='fb '+(ok?'ok':'no');fb.textContent=(ok?'Correct. ':'Not quite. ')+x.e;});
+
+document.querySelectorAll('#ctrl button').forEach(b=>b.addEventListener('click',()=>doMove(b.dataset.c)));
+$('undo').addEventListener('click',undo);$('reset').addEventListener('click',reset);$('hintb').addEventListener('click',hint);
+$('waves').innerHTML=Array.from({length:9},(_,i)=>{const x=340+(i%3)*110+(i>2?40:0)*(i%2),y=310+Math.floor(i/3)*38;return `<path d="M${x} ${y}q12 -8 24 0t24 0"/>`}).join('');
+paint();render();
+}
+</script>
+<script src="../assets/labs.js"></script>
+<script src="../assets/lab-nav.js"></script>
+</body>
+</html>

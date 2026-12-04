@@ -170,6 +170,70 @@
     return svg(s);
   };
 
+  /* the three puzzle labs: two river crossings and a pair of jugs */
+  var TOK = {
+    fox: function (x, y) {
+      return '<path d="M' + (x - 6.5) + ' ' + (y - 3) + 'L' + (x - 5.5) + ' ' + (y - 13) + 'L' + (x - 0.5) + ' ' + (y - 6) + 'ZM' + (x + 6.5) + ' ' + (y - 3) + 'L' + (x + 5.5) + ' ' + (y - 13) + 'L' + (x + 0.5) + ' ' + (y - 6) + 'Z" fill="#e3692b"/>' +
+        circle(x, y, 8, '#e3692b', 'var(--card)', 1.6);
+    },
+    goose: function (x, y) {
+      return circle(x, y, 8, '#ffffff', 'var(--mute)', 1.8) + '<path d="M' + (x + 7) + ' ' + (y - 2.5) + 'L' + (x + 14) + ' ' + y + 'L' + (x + 7) + ' ' + (y + 2.5) + 'Z" fill="#f08a24"/>';
+    },
+    corn: function (x, y) {
+      return '<path d="M' + (x - 1) + ' ' + (y + 8) + 'Q' + (x - 9) + ' ' + (y + 3) + ' ' + (x - 8) + ' ' + (y - 4) + '" fill="none" stroke="#6a9a2e" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<ellipse cx="' + x + '" cy="' + y + '" rx="5" ry="9" fill="#f2c230" stroke="var(--card)" stroke-width="1.4"/>';
+    },
+    farmer: function (x, y) {
+      return circle(x, y, 8, '#2f5f9e', 'var(--card)', 1.6) +
+        '<path d="M' + (x - 5.5) + ' ' + (y - 7) + 'Q' + (x - 4.5) + ' ' + (y - 14) + ' ' + x + ' ' + (y - 14) + 'T' + (x + 5.5) + ' ' + (y - 7) + 'Z" fill="#e8c862"/>' +
+        '<path d="M' + (x - 11) + ' ' + (y - 7) + 'H' + (x + 11) + '" stroke="#d9b44a" stroke-width="3.2" stroke-linecap="round"/>';
+    },
+    mis: function (x, y) { return circle(x, y, 7.5, '#2f5f9e', 'var(--card)', 1.6); },
+    can: function (x, y) { return '<rect x="' + (x - 7) + '" y="' + (y - 7) + '" width="14" height="14" rx="3" fill="#b8323a" stroke="var(--card)" stroke-width="1.6"/>'; }
+  };
+  function river(left, boat, right) {
+    var s = '<rect x="0" y="68" width="240" height="52" fill="var(--a)" fill-opacity=".22"/>';
+    [[70, 102], [160, 102], [96, 113], [134, 113]].forEach(function (w) {
+      s += '<path d="M' + w[0] + ' ' + w[1] + 'q6 -4 12 0t12 0" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" opacity=".6"/>';
+    });
+    [0, 176].forEach(function (x) {
+      s += '<rect x="' + x + '" y="58" width="64" height="62" fill="var(--c)" fill-opacity=".3"/><rect x="' + x + '" y="58" width="64" height="5" fill="var(--c)" fill-opacity=".65"/>';
+    });
+    s += '<path d="M96 71H150L142 85H104Z" fill="#a4703e" stroke="var(--card)" stroke-width="1.5" stroke-linejoin="round"/>';
+    s += arrow(106, 97, 142, 97, 'var(--ink)', 2);
+    [left, boat, right].forEach(function (g) { g.forEach(function (t) { s += TOK[t[0]](t[1], t[2]); }); });
+    return svg(s);
+  }
+
+  PV.farmer = function () {
+    return river([['fox', 18, 50], ['corn', 44, 50]], [['farmer', 113, 61], ['goose', 134, 61]], []);
+  };
+
+  PV.crossing = function () {
+    return river([['mis', 18, 50], ['mis', 44, 50], ['can', 18, 74]], [['can', 113, 61], ['can', 134, 61]], [['mis', 210, 50]]);
+  };
+
+  PV.jugs = function () {
+    var base = 106, u = 21, s = '';
+    function jug(x, w, cap, lit, handle, label) {
+      var h = cap * u, top = base - h, wt = base - lit * u, r = 7, out = '';
+      out += '<rect x="' + x + '" y="' + top + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="var(--card)"/>';
+      if (lit === cap) out += '<rect x="' + x + '" y="' + wt + '" width="' + w + '" height="' + (lit * u) + '" rx="' + r + '" fill="var(--a)" fill-opacity=".7"/>';
+      else if (lit) out += '<path d="M' + x + ' ' + wt + 'H' + (x + w) + 'V' + (base - r) + 'Q' + (x + w) + ' ' + base + ' ' + (x + w - r) + ' ' + base + 'H' + (x + r) + 'Q' + x + ' ' + base + ' ' + x + ' ' + (base - r) + 'Z" fill="var(--a)" fill-opacity=".7"/>';
+      out += '<rect x="' + x + '" y="' + top + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="none" stroke="var(--mute)" stroke-width="2.6"/>';
+      var hx = handle < 0 ? x : x + w, d = handle * 16;
+      out += '<path d="M' + hx + ' ' + (top + 12) + 'C' + (hx + d) + ' ' + (top + 12) + ' ' + (hx + d) + ' ' + (top + 36) + ' ' + hx + ' ' + (top + 36) + '" fill="none" stroke="var(--mute)" stroke-width="2.6" stroke-linecap="round"/>';
+      out += '<text x="' + (x + w / 2) + '" y="' + (base - 9) + '" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">' + label + '</text>';
+      return out;
+    }
+    s += '<rect x="22" y="' + base + '" width="196" height="5" rx="2.5" fill="var(--line)"/>';
+    s += jug(50, 50, 3, 3, -1, '3 L');
+    s += jug(140, 50, 4, 2, 1, '2 L');
+    s += '<path d="M102 40Q120 6 146 17" fill="none" stroke="var(--b)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/>';
+    s += '<path d="M148 18L139 19.1L142.2 10.9Z" fill="var(--b)"/>';
+    return svg(s);
+  };
+
   PV.swarm = function () {
     var cx = 120, cy = 62, s = '';
     [52, 40, 28, 17, 8].forEach(function (r, i) {
