@@ -10,18 +10,21 @@ Sister site: [Learning Control Can be Fun](https://mouraoliveira.github.io/Learn
 
 | # | Lab | Level | Topic |
 |---|-----|-------|-------|
-| 1 | Simulated Annealing Lab | Introductory | Optimization |
-| 2 | Genetic Algorithm Lab | Introductory | Optimization |
-| 3 | Particle Swarm Optimization Explorer | Intermediate | Optimization |
-| 4 | From Brain Cells to Artificial Neurons | Introductory | Neural networks |
-| 5 | Neuron Lab (McCulloch–Pitts and Perceptron) | Introductory | Neural networks |
-| 6 | Perceptron Lab | Intermediate | Neural networks |
-| 7 | Backpropagation, one step at a time | Intermediate | Neural networks |
-| 8 | K-means Lab | Introductory | Machine learning |
+| 1 | Search Puzzles Lab (farmer, fox, goose and corn; missionaries and cannibals; two jugs) | Introductory | Search |
+| 2 | Simulated Annealing Lab | Introductory | Optimization |
+| 3 | Genetic Algorithm Lab | Introductory | Optimization |
+| 4 | Particle Swarm Optimization Explorer | Intermediate | Optimization |
+| 5 | From Brain Cells to Artificial Neurons | Introductory | Neural networks |
+| 6 | Neuron Lab (McCulloch–Pitts and Perceptron) | Introductory | Neural networks |
+| 7 | Perceptron Lab | Intermediate | Neural networks |
+| 8 | Backpropagation, one step at a time | Intermediate | Neural networks |
+| 9 | K-means Lab | Introductory | Machine learning |
 
 The order is the suggested learning order. It is also the order of the cards and of the Prev/Next buttons. To change it, move the entries in `assets/labs.js`; nothing else needs editing.
 
-The course opens with three search methods that grow in complexity: annealing follows one walker, the genetic algorithm evolves a whole population with selection, crossover and mutation, and particle swarm optimization gives every member of the population a velocity and a memory. Labs 4 to 7 then build up the neuron, from a single unit to a trained network, and lab 8 closes with learning from unlabelled data.
+The course opens with one lab that holds three puzzles (a river crossing, a harder river crossing and two jugs) as three stations, each with its own tab. All three end the same way: draw every possible situation as a map, then find the shortest path. Labs 2 to 4 are three search methods that grow in complexity: annealing follows one walker, the genetic algorithm evolves a whole population with selection, crossover and mutation, and particle swarm optimization gives every member of the population a velocity and a memory. Labs 5 to 8 build up the neuron, from a single unit to a trained network, and lab 9 closes with learning from unlabelled data.
+
+A lab can hold several related exercises. The Search Puzzles Lab shows how: one page, a tab per puzzle (deep links such as `labs/search-puzzles-lab.html#jugs` open a given station), one registry entry.
 
 ## What is in the folder
 
@@ -78,7 +81,7 @@ That is all. The card, the search, the level and topic filters, the lab count in
 
 ### Thumbnails
 
-`preview` picks one of the drawings in `assets/app.js` (object `PV`): `neuron`, `gates`, `regions`, `backprop`, `clusters`, `anneal`, `genetic`, `swarm`. Any other value shows a neutral placeholder. To draw a new one, add a function to `PV` that returns an SVG with a 240 × 120 viewBox, using the colour variables `--a`, `--b`, `--c`, `--d`, `--ink`, `--mute` and `--card` so it works in light and dark mode.
+`preview` picks one of the drawings in `assets/app.js` (object `PV`): `neuron`, `gates`, `regions`, `backprop`, `clusters`, `anneal`, `genetic`, `swarm`, `puzzles`. Any other value shows a neutral placeholder. To draw a new one, add a function to `PV` that returns an SVG with a 240 × 120 viewBox, using the colour variables `--a`, `--b`, `--c`, `--d`, `--ink`, `--mute` and `--card` so it works in light and dark mode.
 
 ### The floating navigation
 

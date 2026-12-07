@@ -43,7 +43,7 @@
   function step(lab, dir) {
     var word = dir === 'prev' ? 'Previous' : 'Next';
     if (!lab) {
-      return '<span class="off" aria-hidden="true">' +
+      return '<span class="off" role="link" aria-disabled="true" aria-hidden="true">' +
         (dir === 'prev' ? I.prev + '<span class="lbl">Prev</span>' : '<span class="lbl">Next</span>' + I.next) + '</span>';
     }
     return '<a href="' + esc(url(lab.file)) + '" title="' + word + ': ' + esc(lab.title) + '" aria-label="' + word + ' lab: ' + esc(lab.title) + '">' +
